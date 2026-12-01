@@ -57,6 +57,7 @@ func (s *Service) lifecycleInit() {
 		}
 	}()
 	apphook.DeleteAccount = s.deleteAccountNow
+	apphook.ServicePopup = s.servicePopup
 	apphook.AccountResetWait = s.accountResetWait
 	apphook.AccountResetCancel = func(ctx context.Context, userId int64) {
 		_, _ = s.db().Exec(ctx, "delete from archer_account_reset where user_id = ?", userId)

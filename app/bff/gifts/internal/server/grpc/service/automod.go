@@ -238,3 +238,24 @@ func (s *Service) strike(ctx context.Context, uid int64, r modRule, detail strin
 	}
 	logx.WithContext(ctx).Infof("automod: freeze %d rule %s (%s)", uid, r.Code, detail)
 }
+
+// servicePopup - like Telegram: a popup service notification (title "ArcherGram") on one device of the user
+func (s *Service) servicePopup(ctx context.Context, userId, permAuthKeyId int64, kind, text string) {
+	if s.svcCtx.Dao.SyncClient == nil {
+		return
+	}
+	now := time.Now().Unix()
+	upd := mtproto.MakeTLUpdateServiceNotification(&mtproto.Update{
+		Popup:          true,
+		InboxDate:      mtproto.MakeFlagsInt32(int32(now)),
+		Type:           fmt.Sprintf("%s_%d", kind, now),
+		Message_STRING: text,
+		Media:          mtproto.MakeTLMessageMediaEmpty(nil).To_MessageMedia(),
+		Entities:       []*mtproto.MessageEntity{},
+	}).To_Update()
+	if permAuthKeyId != 0 {
+		_, _ = s.svcCtx.Dao.SyncClient.SyncUpdatesMe(ctx, &syncpb.TLSyncUpdatesMe{UserId: userId, PermAuthKeyId: permAuthKeyId, Updates: mtproto.MakeUpdatesByUpdates(upd)})
+		return
+	}
+	_, _ = s.svcCtx.Dao.SyncClient.SyncPushUpdates(ctx, &syncpb.TLSyncPushUpdates{UserId: userId, Updates: mtproto.MakeUpdatesByUpdates(upd)})
+}

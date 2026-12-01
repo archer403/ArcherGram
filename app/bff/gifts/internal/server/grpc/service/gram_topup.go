@@ -98,6 +98,8 @@ func (s *Service) gramAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch strings.TrimPrefix(r.URL.Path, "/gram/api/") {
+	case "card":
+		s.walletCardAPI(w, r, uid)
 	case "state":
 		rate := s.gramRate(ctx)
 		packs := make([]map[string]interface{}, 0, len(gramPacks))

@@ -75,3 +75,7 @@ var AccountResetWait func(ctx context.Context, userId int64) int64
 
 // AccountResetCancel - the owner logged in with the password: the pending reset is cancelled
 var AccountResetCancel func(ctx context.Context, userId int64)
+
+// ServicePopup - a popup service notification on one device (perm auth key) of the user, like Telegram's
+// "Terminating sessions from a new device is not available for security reasons" (set by bff gifts)
+var ServicePopup func(ctx context.Context, userId, permAuthKeyId int64, kind, text string)

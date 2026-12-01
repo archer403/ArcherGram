@@ -25,7 +25,25 @@ const (
 	tgDownload = "https://www.archergram.com/download/ArcherGram.apk"
 	tgMarket   = "https://market.archergram.com"
 	tgRules    = "https://www.archergram.com/rules/"
+	tgIOS      = "https://www.archergram.com/ios/" // the iPhone file and how to install it (Sideloadly)
 )
+
+const tgIPA = "https://www.archergram.com/download/ArcherGram-iOS.ipa"
+
+const tgIOSText = "<b>ArcherGram для iOS</b>\n\n" +
+	"IPA ставится через sideload: AltStore, Sideloadly или ESign.\n\n" +
+	"Пошаговая установка через Sideloadly — по кнопке «Инструкция»."
+
+const tgSystemsText = "<b>Скачать ArcherGram</b>\n\nВыберите систему:"
+
+func (s *Service) tgSystemsKb() map[string]interface{} {
+	return tgKb(
+		[]map[string]interface{}{tgBtnURL("Android · APK", tgDownload, "android", "primary")},
+		[]map[string]interface{}{tgBtnCb("iPhone · IPA", "ios", "phone")},
+		[]map[string]interface{}{tgBtnURL("Веб-версия", "https://web.archergram.com", "web", "")},
+		[]map[string]interface{}{tgBtnCb("Назад", "menu", "back")},
+	)
+}
 
 // premium emoji of the "Telegram Android Icons" pack (the ids the old bot used); without Premium Telegram shows nothing extra
 var tgIcon = map[string]string{
@@ -94,7 +112,7 @@ func tgKb(rows ...[]map[string]interface{}) map[string]interface{} {
 
 func (s *Service) tgMenu(owner bool) map[string]interface{} {
 	rows := [][]map[string]interface{}{
-		{tgBtnURL("Скачать для Android", tgDownload, "download", "primary")},
+		{tgBtnURL("Скачать для Android", tgDownload, "download", "primary"), tgBtnCb("Для iPhone", "ios", "phone")},
 		{tgBtnCb("Мои номера", "numbers", "dial"), tgBtnCb("Как войти", "login", "phone")},
 		{tgBtnURL("Сайт ArcherGram", tgSite, "web", ""), tgBtnURL("Маркет", tgMarket, "shop", "")},
 		{tgBtnCb("Последняя версия", "version", "android"), tgBtnURL("Правила", tgRules, "info", "")},
@@ -103,6 +121,15 @@ func (s *Service) tgMenu(owner bool) map[string]interface{} {
 		rows = append(rows, []map[string]interface{}{tgBtnCb("Коллекционные номера", "collect", "diamond")})
 	}
 	return tgKb(rows...)
+}
+
+func (s *Service) tgIOSKb() map[string]interface{} {
+	// like StaticGram: the file link in green, the guide, and the other systems
+	return tgKb(
+		[]map[string]interface{}{tgBtnURL("Скачать · IPA", tgIPA, "download", "success")},
+		[]map[string]interface{}{tgBtnURL("Инструкция", tgIOS, "info", "")},
+		[]map[string]interface{}{tgBtnCb("Другая система", "systems", "android")},
+	)
 }
 
 func tgBack() map[string]interface{} {
@@ -133,7 +160,7 @@ func (s *Service) tgVersionText(ctx context.Context) string {
 
 const tgLoginText = "<b>Как войти в ArcherGram</b>\n\n" +
 	"1. Получите номер в разделе «Мои номера»: бесплатный номер +999 или свой номер телефона.\n" +
-	"2. Скачайте и установите приложение. Если Android предупредит о неизвестном источнике, разрешите установку.\n" +
+	"2. Скачайте и установите приложение. Если Android предупредит о неизвестном источнике, разрешите установку. Для iPhone — инструкция: " + tgIOS + "\n" +
 	"3. Откройте ArcherGram, нажмите «Начать общение» и введите номер.\n" +
 	"4. Код для входа придёт в этот чат. Не сообщайте его никому.\n\n" +
 	"Правила ArcherGram: " + tgRules
@@ -277,6 +304,8 @@ func (s *Service) tgHandle(ctx context.Context, b *botAPI, u *tgUpdate) {
 			send(m.Chat.Id, t, kb, false)
 		case strings.HasPrefix(cmd, "/download") || strings.HasPrefix(cmd, "/version"):
 			send(m.Chat.Id, s.tgVersionText(ctx), tgBack(), false)
+		case strings.HasPrefix(cmd, "/ios") || strings.HasPrefix(cmd, "/iphone"):
+			send(m.Chat.Id, tgIOSText, s.tgIOSKb(), false)
 		case strings.HasPrefix(cmd, "/help") || strings.HasPrefix(cmd, "/login"):
 			send(m.Chat.Id, tgLoginText, tgBack(), false)
 		default:
@@ -296,6 +325,10 @@ func (s *Service) tgHandle(ctx context.Context, b *botAPI, u *tgUpdate) {
 			edit(chat, msg, s.tgVersionText(ctx), tgBack(), false)
 		case "login":
 			edit(chat, msg, tgLoginText, tgBack(), false)
+		case "ios":
+			edit(chat, msg, tgIOSText, s.tgIOSKb(), false)
+		case "systems":
+			edit(chat, msg, tgSystemsText, s.tgSystemsKb(), false)
 		case "numbers":
 			t, kb := s.tgNumbersText(ctx, tgId)
 			edit(chat, msg, t, kb, false)
@@ -340,6 +373,7 @@ func (s *Service) startTelegramBot() {
 			{"command": "start", "description": "Меню"},
 			{"command": "numbers", "description": "Мои номера"},
 			{"command": "download", "description": "Скачать ArcherGram"},
+			{"command": "ios", "description": "ArcherGram для iPhone"},
 			{"command": "help", "description": "Как войти"},
 		}})
 		_ = tgCall(ctx, b, "setMyDescription", map[string]string{"description": "ArcherGram — быстрый и безопасный мессенджер. Здесь выдаются номера для входа и приходят коды, здесь же можно скачать приложение."})

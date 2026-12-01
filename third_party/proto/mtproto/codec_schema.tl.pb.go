@@ -114742,12 +114742,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -115058,12 +115056,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -115363,12 +115359,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -115660,12 +115654,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -115954,12 +115946,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -116241,12 +116231,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -116515,12 +116503,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -116782,12 +116768,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -117042,12 +117026,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -117292,12 +117274,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -117534,12 +117514,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -117750,12 +117728,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -117963,12 +117939,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -118165,12 +118139,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {
@@ -118360,12 +118332,10 @@ func (m *TLMessage) Encode(x *EncodeBuf, layer int32) error {
 				x.IntOffset(offset, sz)
 			}
 		}
-		if m.GetViews() != nil {
-			x.Int(m.GetViews().Value)
-		}
-
-		if m.GetForwards() != nil {
-			x.Int(m.GetForwards().Value)
+		// ArcherGram: views and forwards share flags.10 - both must be written when either is set
+		if m.GetViews() != nil || m.GetForwards() != nil {
+			x.Int(m.GetViews().GetValue())
+			x.Int(m.GetForwards().GetValue())
 		}
 
 		if m.GetReplies() != nil {

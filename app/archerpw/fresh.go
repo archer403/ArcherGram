@@ -8,7 +8,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/teamgram/proto/mtproto"
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"google.golang.org/grpc/status"
 )
 
@@ -41,6 +41,11 @@ func SessionFresh(ctx context.Context, userId, permAuthKeyId int64, maxAge time.
 // FreshResetError - for account.resetAuthorization / auth.resetAuthorizations
 func FreshResetError(ctx context.Context, userId, permAuthKeyId int64) error {
 	if SessionFresh(ctx, userId, permAuthKeyId, FreshResetAge) {
+		// like Telegram: the app shows the explanation as a popup service notification (the 406 error itself is silent)
+		if apphook.ServicePopup != nil {
+			apphook.ServicePopup(ctx, userId, permAuthKeyId, "FRESH_RESET_AUTHORISATION_FORBIDDEN",
+				"Завершение сеансов с нового устройства недоступно в целях безопасности. Пожалуйста, используйте устройство, где Вы авторизовались раньше, или попробуйте снова через несколько часов.")
+		}
 		return status.Error(406, "FRESH_RESET_AUTHORISATION_FORBIDDEN")
 	}
 	return nil
@@ -49,7 +54,11 @@ func FreshResetError(ctx context.Context, userId, permAuthKeyId int64) error {
 // FreshPasswordError - for changing the cloud password and the login email
 func FreshPasswordError(ctx context.Context, userId, permAuthKeyId int64) error {
 	if SessionFresh(ctx, userId, permAuthKeyId, FreshPasswordAge) {
-		return status.Error(mtproto.ErrBadRequest, "FRESH_CHANGE_PASSWORD_FORBIDDEN")
+		if apphook.ServicePopup != nil {
+			apphook.ServicePopup(ctx, userId, permAuthKeyId, "FRESH_CHANGE_PASSWORD_FORBIDDEN",
+				"Изменение облачного пароля и почты с нового устройства недоступно в целях безопасности первые 7 дней после входа. Пожалуйста, используйте устройство, где Вы авторизовались раньше.")
+		}
+		return status.Error(406, "FRESH_CHANGE_PASSWORD_FORBIDDEN")
 	}
 	return nil
 }
