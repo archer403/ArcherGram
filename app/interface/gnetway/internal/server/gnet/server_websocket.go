@@ -36,23 +36,31 @@ func (s *Server) onWebsocketData(ctx *connContext, c gnet.Conn) (action gnet.Act
 	if messages == nil {
 		return
 	}
+	// ArcherGram: a browser often sends the 64-byte transport header and the first MTProto packet as two
+	// websocket messages in one TCP read. The old loop decoded one message at a time and returned on the
+	// first incomplete one, dropping the rest of the batch and any leftover bytes, so the client hung for
+	// ~30 s and reconnected. Now all payloads are appended to the inbound buffer and every complete packet
+	// is decoded, exactly like the plain TCP path (onTcpData).
 	for _, message := range messages {
-		ws.Conn.Buffer = message.Payload
+		_, _ = ws.Conn.InboundBuffer.Write(message.Payload)
+	}
+	ws.Conn.Buffer = ws.Conn.Buffer[:0]
 
-		if ctx.codec == nil {
-			ctx.codec, err = codec.CreateCodec(&ctx.wsCodec.Conn)
-			if err != nil {
-				if errors.Is(err, codec.ErrUnexpectedEOF) {
-					metricCodecDecodeError.Inc("websocket", classifyCodecError(err))
-					return gnet.None
-				}
-
+	if ctx.codec == nil {
+		ctx.codec, err = codec.CreateCodec(&ctx.wsCodec.Conn)
+		if err != nil {
+			if errors.Is(err, codec.ErrUnexpectedEOF) {
 				metricCodecDecodeError.Inc("websocket", classifyCodecError(err))
-				logx.Errorf("conn(%s) create codec error: %v", c, err)
-				return gnet.Close
+				return gnet.None
 			}
-		}
 
+			metricCodecDecodeError.Inc("websocket", classifyCodecError(err))
+			logx.Errorf("conn(%s) create codec error: %v", c, err)
+			return gnet.Close
+		}
+	}
+
+	for ws.Conn.InboundBuffered() > 0 {
 		needAck, frame, err := ctx.codec.Decode(&ws.Conn)
 		if err != nil {
 			if errors.Is(err, codec.ErrUnexpectedEOF) {
@@ -65,8 +73,8 @@ func (s *Server) onWebsocketData(ctx *connContext, c gnet.Conn) (action gnet.Act
 			action = gnet.Close
 			return
 		} else if frame == nil {
-			logx.Debugf("conn(%s) frame is nil", c)
-			return
+			// incomplete packet: the bytes stay in the inbound buffer until more data arrives
+			return gnet.None
 		}
 
 		//msg2, ok := frame.(*mtproto.MTPRawMessage)
@@ -82,10 +90,6 @@ func (s *Server) onWebsocketData(ctx *connContext, c gnet.Conn) (action gnet.Act
 		if action == gnet.Close {
 			return
 		}
-
-		_, _ = ws.Conn.InboundBuffer.Write(ws.Conn.Buffer)
-		ws.Conn.Buffer = ws.Conn.Buffer[:0]
-
 	}
 	return gnet.None
 }
