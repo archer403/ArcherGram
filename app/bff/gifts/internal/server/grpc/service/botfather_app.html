@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>BotFather</title>
+<style>
+:root{--bg:#1c242f;--sec:#141a22;--card:#232e3c;--text:#fff;--hint:#8a96a3;--link:#5eb5f7;--btn:#3390ec;--btntext:#fff;--danger:#e5675f;--line:rgba(255,255,255,.07)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--sec);color:var(--text);font:15px/1.35 -apple-system,Roboto,"Segoe UI",sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 96px}
+.hero{text-align:center;padding:12px 8px 18px}
+.ava{width:76px;height:76px;border-radius:50%;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:600;color:#fff;background:linear-gradient(135deg,#51b8ff,#3950f7)}
+.ava.sm{width:40px;height:40px;font-size:17px;margin:0;flex:none}
+h1{font-size:22px;margin:0 0 6px}
+.sub{color:var(--hint);font-size:14px;margin:0 auto;max-width:420px}
+h2{font-size:19px;margin:22px 4px 10px}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:10px 12px;color:var(--hint);margin-bottom:6px}
+.search input{flex:1;background:none;border:0;color:var(--text);font:inherit;outline:none}
+.list{background:var(--card);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
+.row:first-child{border-top:0}
+.row:active{background:rgba(255,255,255,.05)}
+.row .t{flex:1;min-width:0}.row .t b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t small{color:var(--hint)}
+.row .chev{color:var(--hint);font-size:20px}
+.row.link{color:var(--link)}.row.danger{color:var(--danger)}
+.ic{width:22px;text-align:center;font-size:18px;flex:none}
+.tok{background:var(--card);border-radius:12px;padding:12px}
+.tok code{display:block;background:var(--sec);border-radius:10px;padding:11px 12px;font:13px/1.3 ui-monospace,Consolas,monospace;word-break:break-all;margin-bottom:10px}
+.two{display:flex;gap:8px}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:11px 14px;cursor:pointer;color:var(--btntext);background:var(--btn);width:100%}
+button.red{background:var(--danger)}button.ghost{background:var(--card);color:var(--link)}
+button:disabled{opacity:.5}
+.note{color:var(--hint);font-size:13px;margin:8px 4px 0}
+.field{background:var(--card);border-radius:12px;overflow:hidden}
+.field input,.field textarea{display:block;width:100%;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;padding:13px 14px;outline:none;resize:vertical}
+.field input:first-child,.field textarea:first-child{border-top:0}
+.field textarea{min-height:110px}
+.toggle{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-top:1px solid var(--line)}
+.toggle:first-child{border-top:0}
+.sw{width:44px;height:26px;border-radius:13px;background:#56606c;position:relative;transition:.2s;flex:none}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:var(--btn)}.sw.on:after{left:21px}
+.main{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--sec)}
+.main button{max-width:532px;margin:0 auto;display:block}
+.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:rgba(0,0,0,.85);color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.err{color:var(--danger);font-size:14px;margin:8px 4px}
+.foot{text-align:center;color:var(--hint);font-size:13px;margin-top:22px}
+.badge{font-size:11px;background:var(--btn);color:#fff;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.tile{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;color:#fff;font-size:20px;font-weight:600}
+.em{display:inline-block;width:20px;height:20px;flex:none}
+.em svg{display:block}
+.tok-h{display:flex;align-items:center;gap:8px;margin:0 2px 10px;color:var(--hint);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.tok-h .em{width:18px;height:18px}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js"></script>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="main" id="main" hidden><button id="mainBtn"></button></div>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+// ---- the Mini App bridge (ArcherGram / Telegram WebView protocol)
+var P = new URLSearchParams(location.hash.slice(1));
+var INIT = P.get('tgWebAppData') || '';
+try { if (INIT) sessionStorage.setItem('init', INIT); else INIT = sessionStorage.getItem('init') || ''; } catch (e) {}
+function post(ev, data) {
+  var s = JSON.stringify(data || {});
+  try {
+    if (window.TelegramWebviewProxy) window.TelegramWebviewProxy.postEvent(ev, s);
+    else if (window.external && window.external.notify) window.external.notify(JSON.stringify({eventType: ev, eventData: data}));
+    else window.parent.postMessage(JSON.stringify({eventType: ev, eventData: data}), '*');
+  } catch (e) {}
+}
+var backHandler = null;
+window.Telegram = window.Telegram || {};
+window.Telegram.WebView = {receiveEvent: function (ev, data) {
+  if (ev === 'back_button_pressed' && backHandler) backHandler();
+  if (ev === 'theme_changed' && data && data.theme_params) theme(data.theme_params);
+}};
+function theme(t) {
+  var r = document.documentElement.style, m = {bg_color: '--bg', secondary_bg_color: '--sec', section_bg_color: '--card', text_color: '--text', hint_color: '--hint', link_color: '--link', button_color: '--btn', button_text_color: '--btntext', destructive_text_color: '--danger'};
+  for (var k in m) if (t[k] != null) {
+    var v = t[k];
+    if (typeof v === 'number') v = '#' + ((v >>> 0) & 0xffffff).toString(16).padStart(6, '0');
+    r.setProperty(m[k], v);
+    t[k] = v;
+  }
+  if (!t.section_bg_color && t.bg_color) r.setProperty('--card', t.bg_color);
+  if (t.secondary_bg_color) document.body.style.background = t.secondary_bg_color;
+}
+try { theme(JSON.parse(P.get('tgWebAppThemeParams') || '{}')); } catch (e) {}
+post('web_app_ready'); post('web_app_expand');
+function haptic() { post('web_app_trigger_haptic_feedback', {type: 'impact', impact_style: 'light'}); }
+function setBack(fn) { backHandler = fn; post('web_app_setup_back_button', {is_visible: !!fn}); }
+
+// ---- helpers
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+function toast(t) { var e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 1800); }
+function api(path, body) {
+  return fetch('api/' + path, {method: body ? 'POST' : 'GET', headers: {'X-Init-Data': INIT, 'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined})
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Ошибка'); return j; }); });
+}
+function initial(n) { return esc((n || '?').trim().charAt(0).toUpperCase()); }
+function main(text, fn, red) {
+  var b = $('mainBtn');
+  if (!text) { $('main').hidden = true; return; }
+  $('main').hidden = false; b.textContent = text; b.className = red ? 'red' : ''; b.disabled = false;
+  b.onclick = function () { haptic(); b.disabled = true; Promise.resolve(fn()).catch(function (e) { toast(e.message); }).then(function () { b.disabled = false; }); };
+}
+function copy(text) {
+  var ok = false;
+  try { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e) {}
+  if (!ok && navigator.clipboard) navigator.clipboard.writeText(text).catch(function () {});
+  toast('Скопировано');
+}
+// ---- premium emoji icons (animated, from the ArcherGram emoji sets), white glyphs on colored tiles like the original
+var E = {
+  info: '5226448601881815679', cmd: '5393565856678587387', apps: '5211104174086856027', gear: '5237894732675324468',
+  chat: '5226589223406047654', card: '5211040063110028110', star: '5269765704998988861', swap: '5233413509827565063',
+  del: '5213125974106873843', pencil: '5215494524016566323', list: '5231014779182686207', lock: '5251709138500626276',
+  copy: '5210901717918458059', refresh: '5210870222923277503', code: '5296323270201617060'
+};
+var emojiData = {};
+var MONO = {'5269765704998988861': true}; // colored emoji drawn as one-color glyphs
+function em(key, color, bg) { return '<span class="em" data-e="' + E[key] + '"' + (color ? ' data-c="' + color + '"' : '') + (bg ? ' data-b="' + bg + '"' : '') + '></span>'; }
+function tile(key, bg) { return '<span class="tile" style="background:' + bg + '">' + em(key, '#ffffff', bg) + '</span>'; }
+function rgb(c) {
+  var h = String(c).replace('#', '');
+  if (h.length === 3) h = h.replace(/./g, '$&$&');
+  return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255, 1];
+}
+// the glyph (dark parts) gets color c, its inner cut-outs (light parts) the tile color b; mono: everything c
+function recolor(o, c, b, mono) {
+  if (Array.isArray(o)) { o.forEach(function (x) { recolor(x, c, b, mono); }); return; }
+  if (!o || typeof o !== 'object') return;
+  if ((o.ty === 'fl' || o.ty === 'st' || o.ty === 'gf' || o.ty === 'gs') && o.c && Array.isArray(o.c.k)) {
+    var k = o.c.k, first = typeof k[0] === 'number' ? k : (k[0] && k[0].s) || [0, 0, 0];
+    var light = !mono && (first[0] + first[1] + first[2]) / 3 > 0.5;
+    var to = light && b ? b : c;
+    if (typeof k[0] === 'number') o.c.k = to.slice(0, k.length);
+    else k.forEach(function (f) { if (f.s) f.s = to.slice(0, f.s.length); if (f.e) f.e = to.slice(0, f.e.length); });
+    if (light && !b && o.o) o.o.k = 0;
+  }
+  for (var x in o) if (o[x] && typeof o[x] === 'object') recolor(o[x], c, b, mono);
+}
+function toRgb(v) { var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(v); return m ? [m[1] / 255, m[2] / 255, m[3] / 255, 1] : rgb(v); }
+function paintEmoji() {
+  if (!window.lottie) return;
+  document.querySelectorAll('.em[data-e]:not([data-done])').forEach(function (el) {
+    el.setAttribute('data-done', '1');
+    var id = el.getAttribute('data-e'), color = el.getAttribute('data-c') || getComputedStyle(el).color;
+    (emojiData[id] || (emojiData[id] = fetch('emoji/' + id).then(function (r) { if (!r.ok) throw 0; return r.json(); })))
+      .then(function (j) {
+        var d = JSON.parse(JSON.stringify(j));
+        var bg = el.getAttribute('data-b');
+        if (color) recolor(d, toRgb(color), bg ? toRgb(bg) : null, MONO[id]);
+        lottie.loadAnimation({container: el, renderer: 'svg', loop: false, autoplay: true, animationData: d});
+      }).catch(function () {});
+  });
+}
+function render(html) { $('app').innerHTML = html; window.scrollTo(0, 0); paintEmoji(); }
+var state = {bots: [], q: ''};
+
+// ---- screens
+function home() {
+  setBack(null); main('');
+  render('<div class="hero"><div class="ava">B</div><h1>BotFather</h1><p class="sub">BotFather — главный бот ArcherGram. Здесь можно создавать ботов и управлять ими.</p></div>' +
+    '<div class="search">🔎<input id="q" placeholder="Поиск" value="' + esc(state.q) + '"></div>' +
+    '<h2>Мои боты</h2><div class="list" id="list"><div class="row"><div class="t"><small>Загрузка…</small></div></div></div><p class="foot">@BotFather</p>');
+  $('q').oninput = function () { state.q = this.value; drawList(); };
+  api('bots').then(function (j) { state.bots = j.bots || []; drawList(); }).catch(function (e) { $('list').innerHTML = '<div class="row"><div class="t err">' + esc(e.message) + '</div></div>'; });
+}
+function drawList() {
+  var q = state.q.toLowerCase();
+  var html = '<div class="row link" onclick="createBot()"><span class="tile" style="background:var(--btn)">+</span><div class="t"><b>Создать нового бота</b></div></div>';
+  state.bots.filter(function (b) { return !q || (b.name + ' ' + b.username).toLowerCase().indexOf(q) >= 0; }).forEach(function (b) {
+    html += '<div class="row" onclick="bot(\'' + b.id + '\')"><div class="ava sm">' + initial(b.name) + '</div><div class="t"><b>' + esc(b.name) + '</b><small>@' + esc(b.username) + '</small></div><span class="chev">›</span></div>';
+  });
+  $('list').innerHTML = html;
+  paintEmoji();
+}
+function createBot() {
+  setBack(home);
+  render('<div class="hero"><div class="ava">+</div><h1>Новый бот</h1><p class="sub">Выберите имя и имя пользователя. Имя пользователя должно заканчиваться на «bot», например TetrisBot или tetris_bot.</p></div>' +
+    '<div class="field"><input id="n" placeholder="Имя бота" maxlength="64"><input id="u" placeholder="Имя пользователя (…bot)" maxlength="32" autocapitalize="off"></div><div class="err" id="e"></div>');
+  main('Создать бота', function () {
+    return api('create', {name: $('n').value, username: $('u').value}).then(function (j) { toast('Бот создан'); bot(j.id); }).catch(function (e) { $('e').textContent = e.message; });
+  });
+}
+var cur = null;
+function bot(id) {
+  setBack(home); main('');
+  render('<div class="hero"><div class="ava">…</div></div>');
+  api('bot/' + id).then(function (b) {
+    cur = b;
+    render('<div class="hero"><div class="ava">' + initial(b.name) + '</div><h1>' + esc(b.name) + '</h1><p class="sub">@' + esc(b.username) + '</p></div>' +
+      '<div class="tok-h">' + em('lock') + 'API-токен</div><div class="tok"><code id="tk">' + esc(b.token) + '</code><div class="two"><button onclick="copy(cur.token)">Копировать</button><button class="red" onclick="revoke()">Отозвать</button></div></div>' +
+      '<p class="note">Токен даёт доступ к Bot API: <code>' + esc(b.api || '') + '/bot&lt;токен&gt;/&lt;метод&gt;</code>. Методы совпадают с Telegram Bot API. Храните токен в секрете: с ним любой может управлять вашим ботом. <a href="#" onclick="openLink(\'https://www.archergram.com/api/#bot-api\');return false">Документация</a></p>' +
+      '<h2>Настройки</h2><div class="list">' +
+      item(tile('info', '#3e8af7'), 'Изменить информацию', 'editInfo()') + item(tile('cmd', '#f29a2e'), 'Команды', 'commands()') + item(tile('apps', '#8e63e6'), 'Мини-приложения', 'miniApps()') +
+      item(tile('gear', '#8a919c'), 'Настройки бота', 'settings()') + item(tile('chat', '#34b65a'), 'Открыть чат с ботом', 'openChat()') + '</div>' +
+      '<h2>Монетизация</h2><div class="list">' + item(tile('card', '#ff8a3d'), 'Платежи', "soon('Платежи картами')") + item(tile('star', '#f2b200'), 'Stars', "soon('Приём Stars')") + '</div>' +
+      '<p class="note">Платежи для ботов в ArcherGram пока недоступны.</p>' +
+      '<h2>Действия</h2><div class="list"><div class="row link" onclick="transfer()">' + tile('swap', '#5a5fd6') + '<div class="t"><b>Передать владение</b></div></div><div class="row danger" onclick="del()">' + tile('del', '#e5534b') + '<div class="t"><b>Удалить бота</b></div></div></div>' +
+      '<p class="foot">@BotFather</p>');
+  }).catch(function (e) { toast(e.message); home(); });
+}
+function item(ic, t, fn) { return '<div class="row" onclick="' + fn + '">' + ic + '<div class="t"><b>' + t + '</b></div><span class="chev">›</span></div>'; }
+function soon(what) { toast(what + ' пока недоступны'); }
+function openChat() { post('web_app_open_tg_link', {path_full: '/' + cur.username}); }
+function openLink(u) { post('web_app_open_link', {url: u}); }
+function revoke() {
+  if (!confirm('Отозвать текущий токен? Старый токен перестанет работать.')) return;
+  api('bot/' + cur.id + '/revoke', {}).then(function (j) { cur.token = j.token; $('tk').textContent = j.token; toast('Новый токен создан'); });
+}
+function editInfo() {
+  setBack(function () { bot(cur.id); });
+  render('<div class="hero"><div class="ava">' + initial(cur.name) + '</div><button class="ghost" style="width:auto" onclick="photo()">📷 Новое фото</button></div>' +
+    '<h2 style="display:flex;align-items:center;gap:10px">' + tile('pencil', '#3e8af7') + 'Информация</h2><div class="field"><input id="n" maxlength="64" placeholder="Имя" value="' + esc(cur.name) + '"><input id="a" maxlength="120" placeholder="О боте (необязательно)" value="' + esc(cur.about) + '"></div>' +
+    '<p class="note">Текст «О боте» виден в профиле бота.</p>' +
+    '<h2>Приветствие</h2><div class="field"><textarea id="d" maxlength="512" placeholder="Что умеет этот бот?">' + esc(cur.description) + '</textarea></div>' +
+    '<p class="note">Люди видят это описание, когда впервые открывают чат с ботом, в блоке «Что умеет этот бот?».</p><div class="err" id="e"></div>');
+  main('Сохранить', function () {
+    return api('bot/' + cur.id + '/info', {name: $('n').value, about: $('a').value, description: $('d').value}).then(function () {
+      cur.name = $('n').value; cur.about = $('a').value; cur.description = $('d').value; toast('Сохранено'); bot(cur.id);
+    }).catch(function (e) { $('e').textContent = e.message; });
+  });
+}
+function photo() { toast('Откройте профиль бота → «Изменить» → фото'); post('web_app_open_tg_link', {path_full: '/' + cur.username}); }
+function commands() {
+  setBack(function () { bot(cur.id); });
+  render('<h2 style="display:flex;align-items:center;gap:10px">' + tile('cmd', '#f29a2e') + 'Команды</h2><div class="field"><textarea id="c" placeholder="start - начать&#10;help - помощь">' + esc((cur.commands || '').replace(/^\//gm, '')) + '</textarea></div>' +
+    '<p class="note">По одной команде в строке: команда - описание. Команды появятся в меню бота.</p>');
+  main('Сохранить', function () { return api('bot/' + cur.id + '/commands', {commands: $('c').value}).then(function (j) { toast('Команд: ' + j.count); bot(cur.id); }); });
+}
+function miniApps() {
+  setBack(function () { bot(cur.id); });
+  render('<h2 style="display:flex;align-items:center;gap:10px">' + tile('apps', '#8e63e6') + 'Мини-приложение</h2><div class="field"><input id="m" placeholder="https://example.com/app" value="' + esc(cur.menuUrl) + '" autocapitalize="off"></div>' +
+    '<p class="note">Ссылка откроется кнопкой «Open» рядом с полем ввода в чате с ботом. Оставьте пустым, чтобы убрать кнопку.</p><div class="err" id="e"></div>');
+  main('Сохранить', function () { return saveSettings(cur.groups, cur.privacy, $('m').value); });
+}
+function settings() {
+  setBack(function () { bot(cur.id); });
+  render('<h2 style="display:flex;align-items:center;gap:10px">' + tile('gear', '#8a919c') + 'Настройки бота</h2><div class="list">' +
+    '<div class="toggle" onclick="cur.groups=!cur.groups;settings()"><div><b>Добавление в группы</b><div class="note" style="margin:2px 0 0">Можно ли добавлять бота в группы</div></div><div class="sw' + (cur.groups ? ' on' : '') + '"></div></div>' +
+    '<div class="toggle" onclick="cur.privacy=!cur.privacy;settings()"><div><b>Режим приватности</b><div class="note" style="margin:2px 0 0">В группах бот видит только команды и ответы ему</div></div><div class="sw' + (cur.privacy ? ' on' : '') + '"></div></div></div><div class="err" id="e"></div>');
+  main('Сохранить', function () { return saveSettings(cur.groups, cur.privacy, cur.menuUrl || ''); });
+}
+function saveSettings(g, p, m) {
+  return api('bot/' + cur.id + '/settings', {groups: g ? '1' : '0', privacy: p ? '1' : '0', menuUrl: m}).then(function () { cur.menuUrl = m; toast('Сохранено'); bot(cur.id); })
+    .catch(function (e) { var x = $('e'); if (x) x.textContent = e.message; else toast(e.message); });
+}
+function transfer() {
+  setBack(function () { bot(cur.id); });
+  render('<h2 style="display:flex;align-items:center;gap:10px">' + tile('swap', '#5a5fd6') + 'Передать владение</h2><div class="field"><input id="u" placeholder="@username нового владельца" autocapitalize="off"></div>' +
+    '<p class="note">Бот перейдёт к другому пользователю ArcherGram. Вы больше не сможете им управлять.</p><div class="err" id="e"></div>');
+  main('Передать бота', function () {
+    return api('bot/' + cur.id + '/transfer', {username: $('u').value}).then(function () { toast('Бот передан'); home(); }).catch(function (e) { $('e').textContent = e.message; });
+  }, true);
+}
+function del() {
+  if (!confirm('Удалить бота @' + cur.username + '? Это нельзя отменить.')) return;
+  api('bot/' + cur.id + '/delete', {}).then(function () { toast('Бот удалён'); home(); });
+}
+if (!INIT) render('<div class="hero"><div class="ava">B</div><h1>BotFather</h1><p class="sub">Откройте это мини-приложение из чата с @BotFather в ArcherGram — кнопка «Open».</p></div>');
+else home();
+</script>
+</body>
+</html>

@@ -21,6 +21,7 @@ package core
 import (
 	"github.com/teamgram/marmota/pkg/utils"
 	"github.com/teamgram/proto/mtproto"
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	chatpb "github.com/teamgram/teamgram-server/app/service/biz/chat/chat"
 	"github.com/teamgram/teamgram-server/app/service/biz/dialog/dialog"
 	userpb "github.com/teamgram/teamgram-server/app/service/biz/user/user"
@@ -188,6 +189,19 @@ func (c *UsersCore) UsersGetFullUser(in *mtproto.TLUsersGetFullUser) (*mtproto.U
 				userFull.BotInfo, _ = c.svcCtx.Dao.UserClient.UserGetBotInfo(c.ctx, &userpb.TLUserGetBotInfo{
 					BotId: peerId,
 				})
+				// ArcherGram: the bot's menu button ("Open" -> its mini app)
+				if apphook.BotMenuButton != nil {
+					if mb := apphook.BotMenuButton(c.ctx, peerId); mb != nil {
+						if userFull.BotInfo == nil {
+							userFull.BotInfo = mtproto.MakeTLBotInfo(&mtproto.BotInfo{
+								UserId_FLAGINT64: wrapperspb.Int64(peerId),
+								UserId_INT64:     peerId,
+								Commands:         []*mtproto.BotCommand{},
+							}).To_BotInfo()
+						}
+						userFull.BotInfo.MenuButton = mb
+					}
+				}
 			}
 		},
 		func() {
@@ -342,7 +356,7 @@ func (c *UsersCore) UsersGetFullUser(in *mtproto.TLUsersGetFullUser) (*mtproto.U
 		userFull.Birthday = user.Birthday()
 	}
 
-	if c.MD.UserId == 777000 {
+	if peerId == 777000 || user.GetUser().GetSupport() { // ArcherGram: no calls to service notifications / support
 		userFull.PhoneCallsAvailable = false
 		userFull.PhoneCallsPrivate = false
 		userFull.VideoCallsAvailable = false

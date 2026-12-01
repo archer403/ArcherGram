@@ -1,6 +1,9 @@
 package service
 
 import (
+	"github.com/teamgram/teamgram-server/app/archerpw"
+	"github.com/teamgram/teamgram-server/app/archermail"
+	"github.com/teamgram/teamgram-server/app/archerbadge"
 	"context"
 	"errors"
 	"fmt"
@@ -30,6 +33,12 @@ type Service struct {
 	mtproto.UnimplementedRPCLangpackServer
 	mtproto.UnimplementedRPCStickersServer
 	mtproto.UnimplementedRPCAccentColorsServer
+	mtproto.UnimplementedRPCBotsServer
+	mtproto.UnimplementedRPCInlineBotServer
+	mtproto.UnimplementedRPCMiniBotAppsServer
+	mtproto.UnimplementedRPCMainMiniBotAppsServer
+	mtproto.UnimplementedRPCBotMenuButtonServer
+	mtproto.UnimplementedRPCTwoFaServer
 	svcCtx *svc.ServiceContext
 	gc     *giftChanges // GiftService: Telegram gifts from the GiftChanges API (view only)
 }
@@ -43,6 +52,18 @@ func New(ctx *svc.ServiceContext) *Service {
 	s.registerAppUpdate()
 	s.startAdmin()
 	go s.stickerLoop()
+	s.startBotFather()
+	go s.ownerCacheLoop()
+	s.startSupport()
+	go s.giftCatalogReset()
+	s.registerMiniApps()
+	s.startIDBot()
+	s.startBotAPI()
+	s.startMarketBot()
+	go s.startUsernameMarket()
+	archermail.Init(s.db())
+	archerpw.Init(s.db())
+	archerbadge.Start(s.db())
 	go func() {
 		time.Sleep(20 * time.Second)
 		s.ensureBadges(context.Background())
@@ -260,8 +281,10 @@ func makeStarGift(g *giftDO) *mtproto.StarGift {
 		ConvertStars:     g.ConvertStars,
 		Title_FLAGSTRING: wrapperspb.String(g.Title),
 	}
-	// every gift can be made unique: the "make unique" link opens the native variants preview
-	sg.UpgradeStars = wrapperspb.Int64(gcUpgradeStars)
+	// ArcherGram: only gifts over 250 Stars become collectible (NFT); cheaper ones stay regular gifts
+	if g.Stars > upgradableFrom {
+		sg.UpgradeStars = wrapperspb.Int64(gcUpgradeStars)
+	}
 	if g.Limited != 0 {
 		sg.Limited = true
 		sg.AvailabilityRemains = wrapperspb.Int32(g.AvailabilityRemains)
@@ -369,7 +392,7 @@ func (s *Service) PaymentsGetSavedStarGifts(ctx context.Context, in *mtproto.TLP
 			}
 		} else {
 			sg.ConvertStars = wrapperspb.Int64(g.ConvertStars)
-			sg.CanUpgrade = true
+			sg.CanUpgrade = g.Stars > upgradableFrom
 			if r.PrepaidUpgrade != 0 {
 				sg.UpgradeStars = wrapperspb.Int64(gcUpgradeStars)
 			}
@@ -582,7 +605,7 @@ func (s *Service) PaymentsGetPaymentForm(ctx context.Context, in *mtproto.TLPaym
 		hide = 1
 	}
 	price, withUpgrade := g.Stars, 0
-	if inv.GetIncludeUpgrade() {
+	if inv.GetIncludeUpgrade() && g.Stars > upgradableFrom {
 		price, withUpgrade = g.Stars+gcUpgradeStars, 1 // "make unique": the sender prepays the upgrade
 	}
 	_, err = s.db().Exec(ctx,

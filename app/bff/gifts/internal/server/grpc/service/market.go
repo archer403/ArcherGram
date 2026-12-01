@@ -230,7 +230,7 @@ func (s *Service) marketAPI(w http.ResponseWriter, r *http.Request) {
 		s.marketUsernames(ctx, w, r)
 
 	case parts[0] == "username" && len(parts) == 2 && r.Method == http.MethodGet:
-		s.marketUsername(ctx, w, parts[1])
+		s.marketUsername(ctx, w, parts[1], s.marketUser(r))
 
 	case path == "auctions" && r.Method == http.MethodGet:
 		marketJSON(w, 200, map[string]interface{}{"auctions": []interface{}{}, "trading": marketTradingEnabled})
@@ -238,6 +238,26 @@ func (s *Service) marketAPI(w http.ResponseWriter, r *http.Request) {
 	case parts[0] == "media" && len(parts) == 2 && r.Method == http.MethodGet:
 		s.marketMedia(w, r, parts[1])
 
+	case parts[0] == "uname" && len(parts) == 2 && r.Method == http.MethodPost:
+		s.marketUsernameAPI(ctx, w, r, parts[1])
+		return
+	case path == "usernames/lots" && r.Method == http.MethodGet:
+		s.marketUsernameLots(ctx, w, r)
+		return
+	case path == "me/usernames" && r.Method == http.MethodGet:
+		uid := s.marketUser(r)
+		if uid == 0 {
+			marketErr(w, 401, "login", "Войдите через ArcherGram")
+			return
+		}
+		marketJSON(w, 200, s.marketMyUsernames(ctx, uid))
+		return
+	case path == "login/request" && r.Method == http.MethodPost:
+		s.marketAuthRequest(ctx, w, r)
+		return
+	case path == "login/status" && r.Method == http.MethodPost:
+		s.marketAuthStatus(w, r)
+		return
 	case path == "login/start" && r.Method == http.MethodPost:
 		s.marketLoginStart(ctx, w, r)
 
@@ -299,6 +319,8 @@ func (s *Service) marketGifts(ctx context.Context, w http.ResponseWriter, r *htt
 	switch q.Get("sort") {
 	case "price":
 		order = "resell_amount = 0, resell_ton desc, resell_amount asc, id asc"
+	case "price_desc":
+		order = "resell_amount = 0, resell_ton desc, resell_amount desc, id asc"
 	case "num":
 		order = "num asc, id asc"
 	case "rare":
@@ -360,13 +382,15 @@ func (s *Service) marketUsernameStatus(ctx context.Context, name string) map[str
 	return map[string]interface{}{"username": name, "status": "available"}
 }
 
-func (s *Service) marketUsername(ctx context.Context, w http.ResponseWriter, name string) {
+func (s *Service) marketUsername(ctx context.Context, w http.ResponseWriter, name string, uid int64) {
 	st := s.marketUsernameStatus(ctx, name)
 	if st["status"] == "invalid" {
 		marketErr(w, 404, "invalid", "Такого имени не может быть: 4–32 символа, латиница, цифры и _")
 		return
 	}
-	marketJSON(w, 200, map[string]interface{}{"username": st, "history": []interface{}{}, "trading": marketTradingEnabled})
+	res := s.marketUsernameExtra(ctx, name, uid)
+	res["username"], res["trading"] = st, marketTradingEnabled
+	marketJSON(w, 200, res)
 }
 
 // media: an animation / image of a gift (only gift and sticker documents of this server)

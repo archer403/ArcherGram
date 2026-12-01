@@ -521,9 +521,10 @@ func (c *session) onRpcRequest(ctx context.Context, gatewayId, clientIp string, 
 // when RPC results arrive out of order (e.g. delayed auth error after successful checkPassword).
 func (c *session) onlySetNeedPasswordFromError(ctx context.Context, hackId int64) {
 	switch c.sessList.cb.state {
-	case mtproto.AuthStateNormal, mtproto.AuthStateLogout, mtproto.AuthStateDeleted, mtproto.AuthStateUnknown:
+	case mtproto.AuthStateNormal, mtproto.AuthStateDeleted, mtproto.AuthStateUnknown:
 		return
 	}
+	// ArcherGram: a logged out key that signs in again (same app, next account) does get the password step
 	c.sessList.cb.changeAuthState(ctx, mtproto.AuthStateNeedPassword, hackId)
 }
 

@@ -19,6 +19,7 @@
 package svc
 
 import (
+	"github.com/teamgram/teamgram-server/app/archerbadge"
 	kafka "github.com/teamgram/marmota/pkg/mq"
 	"github.com/teamgram/marmota/pkg/net/rpcx"
 	"github.com/teamgram/marmota/pkg/stores/kv"
@@ -46,6 +47,7 @@ type ServiceContext struct {
 
 func NewServiceContext(c config.Config, plugin plugin.MsgPlugin) *ServiceContext {
 	db := sqlx.NewMySQL(&c.Mysql)
+	archerbadge.Start(db)
 	svcCtx := &ServiceContext{
 		Config:    c,
 		MsgPlugin: plugin,

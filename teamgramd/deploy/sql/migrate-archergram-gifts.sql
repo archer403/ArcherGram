@@ -168,3 +168,29 @@ CREATE TABLE IF NOT EXISTS archer_collectible_usernames (username VARCHAR(32) NO
 ALTER TABLE archer_unique_gifts ADD COLUMN resell_amount BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE archer_unique_gifts ADD COLUMN resell_ton TINYINT(1) NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS archer_gift_history (id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, unique_id BIGINT NOT NULL, kind VARCHAR(16) NOT NULL, from_id BIGINT NOT NULL DEFAULT 0, to_id BIGINT NOT NULL DEFAULT 0, amount BIGINT NOT NULL DEFAULT 0, ton TINYINT(1) NOT NULL DEFAULT 0, date INT NOT NULL, KEY idx_unique (unique_id, id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- q24: @BotFather conversation state
+CREATE TABLE IF NOT EXISTS archer_botfather_state (user_id BIGINT NOT NULL PRIMARY KEY, state VARCHAR(32) NOT NULL DEFAULT '', bot_id BIGINT NOT NULL DEFAULT 0, data VARCHAR(512) NOT NULL DEFAULT '', updated INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- q25: columns of the bots table that the teamgram code reads but its published schema lacks (bots were not loaded)
+ALTER TABLE bots ADD COLUMN bot_attach_menu TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN attach_menu_enabled TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN bot_business TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN bot_has_main_app TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN bot_active_users INT NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN has_menu_button TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN menu_button_text VARCHAR(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '';
+ALTER TABLE bots ADD COLUMN menu_button_url VARCHAR(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '';
+ALTER TABLE bots ADD COLUMN bot_can_edit TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN has_preview_medias TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN description_photo_id BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN description_document_id BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN main_app_url VARCHAR(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '';
+ALTER TABLE bots ADD COLUMN has_app_settings TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN placeholder_path VARCHAR(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '';
+ALTER TABLE bots ADD COLUMN background_color INT NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN background_dark_color INT NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN header_color INT NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN header_dark_color INT NOT NULL DEFAULT 0;
+ALTER TABLE bots ADD COLUMN privacy_policy_url VARCHAR(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '';
+ALTER TABLE bots ADD COLUMN mode INT NOT NULL DEFAULT 0;
+-- bots get a unique non-phone placeholder in users.phone (the column is unique)
+UPDATE users SET phone = CONCAT('bot:', id) WHERE user_type = 3 AND phone = '';

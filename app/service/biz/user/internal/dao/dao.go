@@ -19,6 +19,7 @@
 package dao
 
 import (
+	"github.com/teamgram/teamgram-server/app/archerbadge"
 	"github.com/teamgram/marmota/pkg/net/rpcx"
 	"github.com/teamgram/marmota/pkg/stores/sqlc"
 	"github.com/teamgram/marmota/pkg/stores/sqlx"
@@ -37,6 +38,7 @@ type Dao struct {
 // New new a dao and return.
 func New(c config.Config) *Dao {
 	db := sqlx.NewMySQL(&c.Mysql)
+	archerbadge.Start(db)
 	return &Dao{
 		Mysql:       newMysqlDao(db),
 		CachedConn:  sqlc.NewConn(db, c.Cache),

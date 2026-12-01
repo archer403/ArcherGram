@@ -179,7 +179,7 @@ func (s *Service) doUpgrade(ctx context.Context, userId, authKeyId, savedRowId i
 		return nil, errAlreadyUnique
 	}
 	g, err := s.loadGift(ctx, sv.GiftId)
-	if err != nil || g == nil || s.gc == nil {
+	if err != nil || g == nil || s.gc == nil || g.Stars <= upgradableFrom {
 		return nil, errUpgradeUnavailable
 	}
 	var d gcDetail

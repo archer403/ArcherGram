@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/archermail"
 	"context"
 	"fmt"
 
@@ -429,5 +430,22 @@ func (c *AuthorizationCore) authSendCode(authKeyId, sessionId int64, request *mt
 	}
 
 	reply = codeData.ToAuthSentCode()
+
+	// ArcherGram: a linked login email gets the same code; the app then asks for "the code sent to your email"
+	if phoneRegistered && user != nil && archermail.Enabled() && codeData.PhoneCode != "" {
+		if email := archermail.LoginEmail(c.ctx, user.Id()); email != "" {
+			code := codeData.PhoneCode
+			threading2.WrapperGoFunc(c.ctx, nil, func(ctx context.Context) {
+				if err := archermail.SendCode(context.Background(), email, code, "login"); err != nil {
+					c.Logger.Errorf("auth.sendCode - login email: %v", err)
+				}
+			})
+			reply.Type = mtproto.MakeTLAuthSentCodeTypeEmailCode(&mtproto.Auth_SentCodeType{
+				EmailPattern: archermail.Pattern(email),
+				Length:       int32(len(code)),
+			}).To_Auth_SentCodeType()
+			reply.Timeout = nil
+		}
+	}
 	return
 }

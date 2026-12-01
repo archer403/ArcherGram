@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"github.com/teamgram/marmota/pkg/strings2"
 	"github.com/teamgram/marmota/pkg/utils"
 	"github.com/teamgram/proto/mtproto"
@@ -28,6 +29,10 @@ import (
 // AccountCheckUsername
 // account.checkUsername#2714d86c username:string = Bool;
 func (c *UsernamesCore) AccountCheckUsername(in *mtproto.TLAccountCheckUsername) (*mtproto.Bool, error) {
+	// ArcherGram: a collectible username of another account is never free
+	if apphook.UsernameTaken != nil && apphook.UsernameTaken(c.ctx, in.Username, c.MD.UserId) {
+		return mtproto.BoolFalse, nil
+	}
 	// Check username format
 	// You can choose a username on Telegram.
 	// If you do, other people will be able to find

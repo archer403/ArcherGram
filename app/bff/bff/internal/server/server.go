@@ -153,6 +153,12 @@ func (s *Server) Initialize() error {
 		mtproto.RegisterRPCLangpackServer(grpcServer, giftsService)
 		mtproto.RegisterRPCStickersServer(grpcServer, giftsService)
 		mtproto.RegisterRPCAccentColorsServer(grpcServer, giftsService)
+		mtproto.RegisterRPCBotsServer(grpcServer, giftsService)
+		mtproto.RegisterRPCInlineBotServer(grpcServer, giftsService)
+		mtproto.RegisterRPCMiniBotAppsServer(grpcServer, giftsService)
+		mtproto.RegisterRPCMainMiniBotAppsServer(grpcServer, giftsService)
+		mtproto.RegisterRPCBotMenuButtonServer(grpcServer, giftsService)
+		mtproto.RegisterRPCTwoFaServer(grpcServer, giftsService)
 
 		// premium_helper
 		mtproto.RegisterRPCPremiumServer(

@@ -28,13 +28,22 @@ import (
 // PhotosUpdateProfilePhoto
 // photos.updateProfilePhoto#72d4742c id:InputPhoto = photos.Photo;
 func (c *UserChannelProfilesCore) PhotosUpdateProfilePhoto(in *mtproto.TLPhotosUpdateProfilePhoto) (*mtproto.Photos_Photo, error) {
+	// ArcherGram: the owner edits a bot / the service account
+	archerTarget, err := c.archerEditTarget(in.GetBot())
+	if err != nil {
+		return nil, err
+	}
+	archerUserId := c.MD.UserId
+	if archerTarget != 0 {
+		archerUserId = archerTarget
+	}
 	var (
 		photo *mtproto.Photo
 	)
 
 	// TODO: ALBUM_PHOTOS_TOO_MANY
 	updatedPhotoId, err := c.svcCtx.Dao.UserClient.UserUpdateProfilePhoto(c.ctx, &userpb.TLUserUpdateProfilePhoto{
-		UserId: c.MD.UserId,
+		UserId: archerUserId,
 		Id:     in.GetId().GetId(),
 	})
 	if err != nil {
@@ -54,6 +63,14 @@ func (c *UserChannelProfilesCore) PhotosUpdateProfilePhoto(in *mtproto.TLPhotosU
 
 	if photo == nil {
 		photo = mtproto.MakeTLPhotoEmpty(nil).To_Photo()
+	}
+
+	if archerTarget != 0 {
+		c.archerPushEdited(archerTarget)
+		return mtproto.MakeTLPhotosPhoto(&mtproto.Photos_Photo{
+			Photo: photo,
+			Users: []*mtproto.User{},
+		}).To_Photos_Photo(), nil
 	}
 
 	me, err := c.svcCtx.Dao.UserClient.UserGetImmutableUser(

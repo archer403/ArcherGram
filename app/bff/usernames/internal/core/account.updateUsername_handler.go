@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"github.com/teamgram/marmota/pkg/strings2"
 	"github.com/teamgram/marmota/pkg/utils"
 	"github.com/teamgram/proto/mtproto"
@@ -70,6 +71,9 @@ func (c *UsernamesCore) AccountUpdateUsername(in *mtproto.TLAccountUpdateUsernam
 }
 
 func (c *UsernamesCore) updateUsername(userId int64, from, username2 string) error {
+	if username2 != "" && apphook.UsernameTaken != nil && apphook.UsernameTaken(c.ctx, username2, userId) {
+		return mtproto.ErrUsernameOccupied // ArcherGram: a collectible username of another account
+	}
 	if username2 != "" {
 		if len(username2) < userpb.MinUsernameLen ||
 			!strings2.IsAlNumString(username2) ||

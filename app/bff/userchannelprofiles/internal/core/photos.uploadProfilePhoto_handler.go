@@ -28,6 +28,15 @@ import (
 // PhotosUploadProfilePhoto
 // photos.uploadProfilePhoto#89f30f69 flags:# file:flags.0?InputFile video:flags.1?InputFile video_start_ts:flags.2?double = photos.Photo;
 func (c *UserChannelProfilesCore) PhotosUploadProfilePhoto(in *mtproto.TLPhotosUploadProfilePhoto) (*mtproto.Photos_Photo, error) {
+	// ArcherGram: the owner edits a bot / the service account
+	archerTarget, err := c.archerEditTarget(in.GetBot())
+	if err != nil {
+		return nil, err
+	}
+	archerUserId := c.MD.UserId
+	if archerTarget != 0 {
+		archerUserId = archerTarget
+	}
 	photo, err := c.svcCtx.Dao.MediaClient.MediaUploadProfilePhotoFile(c.ctx, &mediapb.TLMediaUploadProfilePhotoFile{
 		OwnerId:          c.MD.PermAuthKeyId,
 		File:             in.GetFile(),
@@ -42,12 +51,20 @@ func (c *UserChannelProfilesCore) PhotosUploadProfilePhoto(in *mtproto.TLPhotosU
 
 	// TODO: ALBUM_PHOTOS_TOO_MANY
 	_, err = c.svcCtx.Dao.UserClient.UserUpdateProfilePhoto(c.ctx, &userpb.TLUserUpdateProfilePhoto{
-		UserId: c.MD.UserId,
+		UserId: archerUserId,
 		Id:     photo.GetId(),
 	})
 	if err != nil {
 		c.Logger.Errorf("photos.uploadProfilePhoto - error: %v", err)
 		return nil, err
+	}
+
+	if archerTarget != 0 {
+		c.archerPushEdited(archerTarget)
+		return mtproto.MakeTLPhotosPhoto(&mtproto.Photos_Photo{
+			Photo: photo,
+			Users: []*mtproto.User{},
+		}).To_Photos_Photo(), nil
 	}
 
 	me, err := c.svcCtx.Dao.UserClient.UserGetImmutableUser(

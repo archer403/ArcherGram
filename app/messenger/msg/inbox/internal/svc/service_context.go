@@ -10,6 +10,7 @@
 package svc
 
 import (
+	"github.com/teamgram/teamgram-server/app/archerbadge"
 	kafka "github.com/teamgram/marmota/pkg/mq"
 	"github.com/teamgram/marmota/pkg/net/rpcx"
 	"github.com/teamgram/marmota/pkg/stores/sqlc"
@@ -31,6 +32,7 @@ type ServiceContext struct {
 
 func NewServiceContext(c config.Config) *ServiceContext {
 	db := sqlx.NewMySQL(&c.Mysql)
+	archerbadge.Start(db)
 
 	dao := &dao.Dao{
 		Mysql:        dao.NewMysqlDao(db, c.MessageSharding),

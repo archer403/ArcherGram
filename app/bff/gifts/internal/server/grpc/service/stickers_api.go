@@ -6,11 +6,11 @@ package service
 // Premium users send them.
 
 import (
+	"strings"
 	"context"
 	"fmt"
 	"hash/fnv"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/teamgram/proto/mtproto"
@@ -336,6 +336,17 @@ func (s *Service) MessagesGetArchivedStickers(ctx context.Context, in *mtproto.T
 // MessagesGetStickers - stickers for an emoji typed in the message box (installed sets)
 func (s *Service) MessagesGetStickers(ctx context.Context, in *mtproto.TLMessagesGetStickers) (*mtproto.Messages_Stickers, error) {
 	md := metadata.RpcMetadataFromIncoming(ctx)
+	// ArcherGram: the greeting of an empty chat ("👋⭐"): animated waving stickers from the published packs
+	// (emoji packs too - their TGS animations scale like stickers). Sent as plain stickers, the app picks one at random.
+	if strings.HasPrefix(in.GetEmoticon(), "👋") {
+		var wave []stickerDO
+		_ = s.db().QueryRowsPartial(ctx, &wave, "select "+stickerCols+" from archer_stickers where emoji like ? and mime = 'application/x-tgsticker' and set_id in (select id from archer_sticker_sets where published = 1 and kind in ('regular', 'emoji')) limit 60", "%👋%")
+		docs := make([]*mtproto.Document, 0, len(wave))
+		for i := range wave {
+			docs = append(docs, s.stickerDocument(&wave[i], nil))
+		}
+		return mtproto.MakeTLMessagesStickers(&mtproto.Messages_Stickers{Stickers: docs}).To_Messages_Stickers(), nil
+	}
 	var list []stickerDO
 	_ = s.db().QueryRowsPartial(ctx, &list, "select "+stickerCols+" from archer_stickers where emoji = ? and set_id in (select id from archer_sticker_sets where published = 1 and kind = 'regular' and id not in (select set_id from archer_user_sticker_removed where user_id = ?)) limit 60", in.GetEmoticon(), md.UserId)
 	docs := make([]*mtproto.Document, 0, len(list))

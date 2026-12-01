@@ -1,32 +1,60 @@
-// Copyright 2022 Teamgram Authors
-//  All rights reserved.
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//   http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-//
-// Author: teamgramio (teamgram.io@gmail.com)
-//
+// ArcherGram: login email (see app/archermail)
 
 package core
 
 import (
+	"strings"
+
+	"google.golang.org/grpc/status"
+
 	"github.com/teamgram/proto/mtproto"
+	"github.com/teamgram/teamgram-server/app/archermail"
 )
 
 // AccountSendVerifyEmailCode
 // account.sendVerifyEmailCode#98e037bb purpose:EmailVerifyPurpose email:string = account.SentEmailCode;
 func (c *AuthorizationCore) AccountSendVerifyEmailCode(in *mtproto.TLAccountSendVerifyEmailCode) (*mtproto.Account_SentEmailCode, error) {
-	// TODO: not impl
-	c.Logger.Errorf("account.sendVerifyEmailCode blocked, License key from https://teamgram.net required to unlock enterprise features.")
+	if c.MD == nil || c.MD.UserId == 0 || in.GetPurpose().GetPredicateName() != mtproto.Predicate_emailVerifyPurposeLoginChange {
+		return nil, status.Error(mtproto.ErrBadRequest, "EMAIL_NOT_ALLOWED")
+	}
+	if !archermail.Enabled() {
+		return nil, status.Error(mtproto.ErrBadRequest, "EMAIL_NOT_ALLOWED")
+	}
+	email := strings.ToLower(strings.TrimSpace(in.GetEmail()))
+	if !archermail.Valid(email) {
+		return nil, status.Error(mtproto.ErrBadRequest, "EMAIL_INVALID")
+	}
+	code := archermail.NewCode(6)
+	if err := archermail.SaveCode(c.ctx, c.MD.UserId, "login_change", email, code); err != nil {
+		if strings.HasPrefix(err.Error(), "FLOOD_WAIT_") {
+			return nil, mtproto.NewErrFloodWaitX(30)
+		}
+		return nil, mtproto.ErrInternalServerError
+	}
+	if err := archermail.SendCode(c.ctx, email, code, "setup"); err != nil {
+		c.Logger.Errorf("account.sendVerifyEmailCode: %v", err)
+		return nil, status.Error(mtproto.ErrBadRequest, "EMAIL_INVALID")
+	}
+	return mtproto.MakeTLAccountSentEmailCode(&mtproto.Account_SentEmailCode{EmailPattern: archermail.Pattern(email), Length: 6}).To_Account_SentEmailCode(), nil
+}
 
-	return nil, mtproto.ErrEnterpriseIsBlocked
+// archerVerifyLoginEmail - checks the code and links the email
+func (c *AuthorizationCore) archerVerifyLoginEmail(purpose *mtproto.EmailVerifyPurpose, v *mtproto.EmailVerification) (string, error) {
+	if c.MD == nil || c.MD.UserId == 0 || purpose.GetPredicateName() != mtproto.Predicate_emailVerifyPurposeLoginChange {
+		return "", status.Error(mtproto.ErrBadRequest, "EMAIL_NOT_ALLOWED")
+	}
+	if v.GetPredicateName() != mtproto.Predicate_emailVerificationCode {
+		return "", status.Error(mtproto.ErrBadRequest, "EMAIL_TOKEN_INVALID")
+	}
+	email, err := archermail.CheckCode(c.ctx, c.MD.UserId, "login_change", v.GetCode())
+	if err != nil {
+		if err.Error() == "CODE_EXPIRED" {
+			return "", status.Error(mtproto.ErrBadRequest, "EMAIL_VERIFY_EXPIRED")
+		}
+		return "", status.Error(mtproto.ErrBadRequest, "CODE_INVALID")
+	}
+	if err = archermail.SetLoginEmail(c.ctx, c.MD.UserId, email); err != nil {
+		return "", mtproto.ErrInternalServerError
+	}
+	return email, nil
 }

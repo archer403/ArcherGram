@@ -5,6 +5,7 @@ package service
 // Every API call checks again that the account still has the founder's rights.
 
 import (
+	"github.com/teamgram/teamgram-server/app/archerbadge"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -93,6 +94,7 @@ func (s *Service) startAdmin() {
 	mux.HandleFunc("/card/api/", s.cardAPI)
 	mux.HandleFunc("/card/media/", s.cardMedia)
 	mux.HandleFunc("/card/", s.cardPublic)
+	mux.HandleFunc("/botfather/", s.botFatherApp)
 	mux.HandleFunc("/market/api/", s.marketAPI)
 	mux.HandleFunc("/market/", s.marketPage)
 	mux.HandleFunc("/api/", s.adminAPI)
@@ -108,7 +110,15 @@ func (s *Service) startAdmin() {
 	})
 	// market.archergram.com (and market.* on test servers) is a separate site served by the same process
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isBotAPIPath(r.URL.Path) {
+			s.botAPIHTTP(w, r) // Bot API for bots' own programs (any host)
+			return
+		}
 		if strings.HasPrefix(strings.ToLower(r.Host), "market.") {
+			if strings.HasPrefix(r.URL.Path, "/botfather/") {
+				s.botFatherApp(w, r) // BotFather's mini app
+				return
+			}
 			if strings.HasPrefix(r.URL.Path, "/api/") {
 				r.URL.Path = "/market" + r.URL.Path
 				s.marketAPI(w, r)
@@ -119,7 +129,7 @@ func (s *Service) startAdmin() {
 		}
 		mux.ServeHTTP(w, r)
 	})
-	srv := &http.Server{Addr: adminAddr, Handler: handler, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second}
+	srv := &http.Server{Addr: adminAddr, Handler: handler, ReadTimeout: 120 * time.Second, WriteTimeout: 90 * time.Second} // getUpdates long polling, uploads
 	go func() {
 		if err := srv.ListenAndServe(); err != nil {
 			logx.Errorf("admin panel: %v", err)
@@ -373,14 +383,15 @@ func (s *Service) adminAction(ctx context.Context, adminId, uid int64, action st
 		if _, err := s.db().Exec(ctx, "insert into archer_stars_balance(user_id, balance, ton_nanos) values (?, 0, greatest(?, 0)) on duplicate key update ton_nanos = greatest(ton_nanos + ?, 0)", uid, n, n); err != nil {
 			return err
 		}
-		title := "Начисление TON от ArcherGram"
+		title := "Начисление GRAM от ArcherGram"
 		if n < 0 {
-			title = "Списание TON"
+			title = "Списание GRAM"
 		}
 		s.logTx(ctx, uid, 0, n, true, "admin", title, 0)
 	case "badge":
 		if key == "" {
 			_, err := s.db().Exec(ctx, "delete from archer_user_badge where user_id = ?", uid)
+			archerbadge.Refresh(s.db())
 			return err
 		}
 		var icon int64
@@ -399,6 +410,7 @@ func (s *Service) adminAction(ctx context.Context, adminId, uid int64, action st
 			text = string([]rune(text)[:70])
 		}
 		_, err := s.db().Exec(ctx, "replace into archer_user_badge(user_id, icon, text, badge_key) values (?, ?, ?, ?)", uid, icon, text, key)
+		archerbadge.Refresh(s.db())
 		return err
 	case "verified":
 		_, err := s.svcCtx.Dao.UserClient.UserUpdateVerified(ctx, &userpb.TLUserUpdateVerified{UserId: uid, Verified: mtproto.ToBool(on)})

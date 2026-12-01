@@ -15,7 +15,6 @@ func TestRPCErrorForAuthStateUsesRestartForTransientStates(t *testing.T) {
 	for _, state := range []int{
 		mtproto.AuthStateNew,
 		mtproto.AuthStateWaitInit,
-		mtproto.AuthStateUnauthorized,
 	} {
 		err := rpcErrorForAuthState(state)
 		if !errors.Is(err, mtproto.ErrAuthRestart) {
@@ -27,6 +26,7 @@ func TestRPCErrorForAuthStateUsesRestartForTransientStates(t *testing.T) {
 func TestRPCErrorForAuthStateUsesAuthKeyUnregisteredForTerminalStates(t *testing.T) {
 	for _, state := range []int{
 		mtproto.AuthStateUnknown,
+		mtproto.AuthStateUnauthorized,
 		mtproto.AuthStateLogout,
 		mtproto.AuthStateDeleted,
 	} {

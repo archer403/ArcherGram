@@ -50,8 +50,14 @@ func (p *Plugin) CheckPhoneNumberBanned(ctx context.Context, phoneNumber string)
 	return r.C > 0, nil
 }
 
-// CheckSessionPasswordNeeded - unchanged behaviour (the server had no plugin before)
-func (p *Plugin) CheckSessionPasswordNeeded(ctx context.Context, userId int64) bool { return false }
+
+// CheckSessionPasswordNeeded - a cloud password is set (QR login, future auth tokens)
+func (p *Plugin) CheckSessionPasswordNeeded(ctx context.Context, userId int64) bool {
+	var r struct {
+		Id int64 `db:"user_id"`
+	}
+	return p.db != nil && p.db.QueryRowPartial(ctx, &r, "select user_id from archer_password where user_id = ? limit 1", userId) == nil && r.Id != 0
+}
 
 // ---------------------------------------------------------------- frozen accounts
 

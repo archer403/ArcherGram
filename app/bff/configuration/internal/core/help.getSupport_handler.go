@@ -20,12 +20,16 @@ package core
 
 import (
 	"github.com/teamgram/proto/mtproto"
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 )
 
 // HelpGetSupport
 // help.getSupport#9cdf08cd = help.Support;
 func (c *ConfigurationCore) HelpGetSupport(in *mtproto.TLHelpGetSupport) (*mtproto.Help_Support, error) {
-	// TODO: not impl
+	// ArcherGram: the "Volunteer Support" account
+	if apphook.GetSupport != nil {
+		return apphook.GetSupport(c.ctx, c.MD.UserId)
+	}
 	c.Logger.Errorf("help.getSupport blocked, License key from https://teamgram.net required to unlock enterprise features.")
 
 	return nil, mtproto.ErrEnterpriseIsBlocked
