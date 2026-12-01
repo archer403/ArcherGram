@@ -40,4 +40,4 @@
 cd /app/bin
 ./runall-docker.sh
 
-tail -f /dev/null
+tail -f /dev/null

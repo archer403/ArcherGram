@@ -40,8 +40,8 @@ services:
     image: quay.io/coreos/etcd:v3.5.11
     container_name: etcd
     ports:
-      - "2379:2379"
-      - "2380:2380"
+      - "12379:2379"
+      - "12380:2380"
     environment:
       ETCD_NAME: node1
       ETCD_DATA_DIR: /etcd-data
@@ -64,7 +64,7 @@ services:
     image: redis:7-alpine
     container_name: redis
     ports:
-      - "6379:6379"
+      - "16379:6379"
     command: redis-server --appendonly yes
     volumes:
       - ./data/redis:/data
@@ -87,7 +87,7 @@ services:
       MYSQL_USER: ${MYSQL_USER:-teamgram}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-teamgram}
     ports:
-      - "3306:3306"
+      - "13306:3306"
     volumes:
       - ./data/mysql:/var/lib/mysql
       - ./teamgramd/deploy/sql:/docker-entrypoint-initdb.d/

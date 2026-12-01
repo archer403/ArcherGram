@@ -1,8 +1,8 @@
 Name: bff.bff
-ListenOn: 127.0.0.1:20010
+ListenOn: 0.0.0.0:20010
 Etcd:
   Hosts:
-    - 127.0.0.1:2379
+    - etcd:2379
   Key: bff.bff
 Timeout: 0
 Log:
@@ -23,10 +23,13 @@ Log:
 #  Batcher: jaeger
 
 KV:
-  - Host: localhost:6379
+  - Host: redis:6379
 
 Code:
-  Name: "none"
+  Name: "archergram"
+  SendCodeUrl: "https://xenvora.ru/api/auth/phone/send"
+  VerifyCodeUrl: "https://xenvora.ru/api/auth/phone/verify"
+  OwnerDSN: "teamgram:teamgram@tcp(mysql:3306)/teamgram?charset=utf8mb4&parseTime=true"
   SendCodeUrl: ""
   VerifyCodeUrl: ""
   Key: ""
@@ -36,43 +39,49 @@ Code:
 BizServiceClient:
   Etcd:
     Hosts:
-      - 127.0.0.1:2379
+      - etcd:2379
     Key: service.biz_service
 AuthSessionClient:
   Etcd:
     Hosts:
-      - 127.0.0.1:2379
+      - etcd:2379
     Key: service.authsession
 MediaClient:
   Etcd:
     Hosts:
-      - 127.0.0.1:2379
+      - etcd:2379
     Key: service.media
   Timeout: 0
 IdgenClient:
   Etcd:
     Hosts:
-      - 127.0.0.1:2379
+      - etcd:2379
     Key: service.idgen
 MsgClient:
   Etcd:
     Hosts:
-      - 127.0.0.1:2379
+      - etcd:2379
     Key: messenger.msg
   Timeout: 0
 DfsClient:
   Etcd:
     Hosts:
-      - 127.0.0.1:2379
+      - etcd:2379
     Key: service.dfs
   Timeout: 0
 StatusClient:
   Etcd:
     Hosts:
-      - 127.0.0.1:2379
+      - etcd:2379
     Key: service.status
 
 SyncClient:
   Topic:   "Sync-T"
   Brokers:
-    - 127.0.0.1:9092
+    - kafka:9092
+
+Mysql:
+  DSN: teamgram:teamgram@tcp(mysql:3306)/teamgram?charset=utf8mb4&parseTime=true
+  Active: 16
+  Idle: 16
+  IdleTimeout: 4h

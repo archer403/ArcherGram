@@ -20,6 +20,7 @@ package dao
 
 import (
 	"github.com/teamgram/marmota/pkg/net/rpcx"
+	"github.com/teamgram/marmota/pkg/stores/sqlx"
 	"github.com/teamgram/teamgram-server/app/bff/users/internal/config"
 	"github.com/teamgram/teamgram-server/app/bff/users/internal/plugin"
 	chat_client "github.com/teamgram/teamgram-server/app/service/biz/chat/client"
@@ -34,10 +35,16 @@ type Dao struct {
 	plugin.StoryPlugin
 	plugin.PersonalChannelPlugin
 	plugin.WallpaperPlugin
+	DB *sqlx.DB // ArcherGram gifts
 }
 
 func New(c config.Config, plugin1 plugin.StoryPlugin, plugin2 plugin.PersonalChannelPlugin, plugin3 plugin.WallpaperPlugin) *Dao {
+	var db *sqlx.DB
+	if c.Mysql.DSN != "" {
+		db = sqlx.NewMySQL(&c.Mysql)
+	}
 	return &Dao{
+		DB:                    db,
 		UserClient:            user_client.NewUserClient(rpcx.GetCachedRpcClient(c.UserClient)),
 		ChatClient:            chat_client.NewChatClient(rpcx.GetCachedRpcClient(c.ChatClient)),
 		DialogClient:          dialog_client.NewDialogClient(rpcx.GetCachedRpcClient(c.DialogClient)),

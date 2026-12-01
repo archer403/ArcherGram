@@ -26,9 +26,10 @@ KV:
   - Host: redis:6379
 
 Code:
-  Name: "none"
-  SendCodeUrl: ""
-  VerifyCodeUrl: ""
+  Name: "archergram"
+  SendCodeUrl: "https://xenvora.ru/api/auth/phone/send"
+  VerifyCodeUrl: "https://xenvora.ru/api/auth/phone/verify"
+  OwnerDSN: "teamgram:teamgram@tcp(mysql:3306)/teamgram?charset=utf8mb4&parseTime=true"
   Key: ""
   Secret: ""
   RegionId: ""
@@ -76,3 +77,9 @@ SyncClient:
   Topic:   "Sync-T"
   Brokers:
     - kafka:9092
+
+Mysql:
+  DSN: teamgram:teamgram@tcp(mysql:3306)/teamgram?charset=utf8mb4&parseTime=true
+  Active: 16
+  Idle: 16
+  IdleTimeout: 4h

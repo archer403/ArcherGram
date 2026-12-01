@@ -25,13 +25,35 @@ import (
 // HelpGetAppConfig61E3F854
 // help.getAppConfig#61e3f854 hash:int = help.AppConfig;
 func (c *ConfigurationCore) HelpGetAppConfig61E3F854(in *mtproto.TLHelpGetAppConfig61E3F854) (*mtproto.Help_AppConfig, error) {
-	// TODO: not impl
-	c.Logger.Errorf("help.getAppConfig blocked, License key from https://teamgram.net required to unlock enterprise features.")
+	// ArcherGram: the Telegram client hides gifts unless the server says they are allowed
+	b := func(k string, v bool) *mtproto.JSONObjectValue {
+		val := mtproto.BoolFalse
+		if v {
+			val = mtproto.BoolTrue
+		}
+		return mtproto.MakeTLJsonObjectValue(&mtproto.JSONObjectValue{
+			Key:   k,
+			Value: mtproto.MakeTLJsonBool(&mtproto.JSONValue{Value_BOOL: val}).To_JSONValue(),
+		}).To_JSONObjectValue()
+	}
+	n := func(k string, v float64) *mtproto.JSONObjectValue {
+		return mtproto.MakeTLJsonObjectValue(&mtproto.JSONObjectValue{
+			Key:   k,
+			Value: mtproto.MakeTLJsonNumber(&mtproto.JSONValue{Value_FLOAT64: v}).To_JSONValue(),
+		}).To_JSONObjectValue()
+	}
 
 	return mtproto.MakeTLHelpAppConfig(&mtproto.Help_AppConfig{
-		Hash: 0,
+		Hash: 1,
 		Config: mtproto.MakeTLJsonObject(&mtproto.JSONValue{
-			Value_VECTORJSONOBJECTVALUE: []*mtproto.JSONObjectValue{},
+			Value_VECTORJSONOBJECTVALUE: []*mtproto.JSONObjectValue{
+				b("stargifts_blocked", false),
+				b("stars_gifts_enabled", true),
+				b("stars_purchase_blocked", false),
+				n("stargifts_message_length_max", 255),
+				n("stargifts_convert_period_max", 7776000),
+				n("stargifts_pinned_to_top_limit", 6),
+			},
 		}).To_JSONValue(),
 	}).To_Help_AppConfig(), nil
 }

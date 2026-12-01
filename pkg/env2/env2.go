@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	MyAppName = "Teamgram"
+	MyAppName = "ArcherGram"
 	MyWebSite = "teamgram.net"
 	TDotMe    = "t.me"
 	// MyWebClientSite = "web.teamgram.net"
@@ -29,7 +29,7 @@ var (
 )
 
 func init() {
-	flag.StringVar(&MyAppName, "app_name", "Teamgram", "app_name")
+	flag.StringVar(&MyAppName, "app_name", "ArcherGram", "app_name")
 	flag.StringVar(&MyWebSite, "site_name", "teamgram.net", "site_name")
 	flag.StringVar(&TDotMe, "t.me", "t.me", "t.me")
 	// flag.StringVar(&MyWebClientSite, "webclient", "web.teamgram.net", "web.teamgram.net")

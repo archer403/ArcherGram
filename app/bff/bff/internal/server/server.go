@@ -39,6 +39,7 @@ import (
 	nsfw_helper "github.com/teamgram/teamgram-server/app/bff/nsfw"
 	passkeyhelper "github.com/teamgram/teamgram-server/app/bff/passkey"
 	passport_helper "github.com/teamgram/teamgram-server/app/bff/passport"
+	gifts_helper "github.com/teamgram/teamgram-server/app/bff/gifts"
 	premium_helper "github.com/teamgram/teamgram-server/app/bff/premium"
 	privacysettingshelper "github.com/teamgram/teamgram-server/app/bff/privacysettings"
 	qrcode_helper "github.com/teamgram/teamgram-server/app/bff/qrcode"
@@ -129,6 +130,17 @@ func (s *Server) Initialize() error {
 				},
 				nil,
 				nil))
+
+		// gifts_helper (ArcherGram): gifts, Stars balance, gift payments
+		giftsService := gifts_helper.New(gifts_helper.Config{
+			RpcServerConf: c.RpcServerConf,
+			UserClient:    c.BizServiceClient,
+			MsgClient:     c.MsgClient,
+			Mysql:         c.Mysql,
+		})
+		mtproto.RegisterRPCGiftsServer(grpcServer, giftsService)
+		mtproto.RegisterRPCStarsServer(grpcServer, giftsService)
+		mtproto.RegisterRPCPaymentsServer(grpcServer, giftsService)
 
 		// premium_helper
 		mtproto.RegisterRPCPremiumServer(
@@ -271,6 +283,7 @@ func (s *Server) Initialize() error {
 					UserClient:    c.BizServiceClient,
 					ChatClient:    c.BizServiceClient,
 					DialogClient:  c.BizServiceClient,
+					Mysql:         c.Mysql,
 				},
 				nil,
 				nil,

@@ -332,7 +332,8 @@ func (c *AuthorizationCore) authSendCode(authKeyId, sessionId int64, request *mt
 
 			if phoneRegistered {
 				if user.GetUser().GetUserType() == userpb.UserTypeTest {
-					needSendSms = false
+					// ArcherGram: the code always goes through the bot
+						// needSendSms = false
 					codeData2.SentCodeType = model.SentCodeTypeApp
 					codeData2.PhoneCode = "12345"
 					codeData2.PhoneCodeExtraData = "12345"
@@ -342,7 +343,8 @@ func (c *AuthorizationCore) authSendCode(authKeyId, sessionId int64, request *mt
 						UserId: user.User.Id,
 					}); len(status2.GetUserSessions()) > 0 {
 						c.Logger.Infof("user online")
-						needSendSms = false
+						// ArcherGram: the code always goes through the bot
+						// needSendSms = false
 						codeData2.SentCodeType = model.SentCodeTypeApp
 						codeData2.PhoneCodeExtraData = codeData2.PhoneCode
 					}

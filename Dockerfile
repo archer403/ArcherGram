@@ -1,5 +1,8 @@
 FROM golang:1.23.0 AS builder
+ENV GOPROXY=https://proxy.golang.org,https://goproxy.io,https://goproxy.cn,direct
 WORKDIR /app
+COPY go.mod go.sum ./
+RUN for i in 1 2 3 4 5; do go mod download && break; echo retry $i; sleep 10; done
 COPY . .
 RUN ./build.sh
 

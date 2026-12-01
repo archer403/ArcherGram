@@ -85,6 +85,13 @@ func checkPhoneNumberInvalid(phone string) (string, string, error) {
 		}
 	}
 
+	// ArcherGram: numbers +999 XXX XXXX are issued by the ArcherGram bot (not a country code)
+	if strings.HasPrefix(phone, "+999") && len(phone) == 11 {
+		return "", phone[1:], nil
+	} else if strings.HasPrefix(phone, "999") && len(phone) == 10 {
+		return "", phone, nil
+	}
+
 	// 3.2. check phone_number
 	// 客户端发送的手机号格式为: "+86 111 1111 1111"，归一化
 	// We need getRegionCode from phone_number

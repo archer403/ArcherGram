@@ -19,6 +19,7 @@
 package config
 
 import (
+	"github.com/teamgram/marmota/pkg/stores/sqlx"
 	"github.com/zeromicro/go-zero/zrpc"
 )
 
@@ -27,4 +28,5 @@ type Config struct {
 	UserClient   zrpc.RpcClientConf
 	ChatClient   zrpc.RpcClientConf
 	DialogClient zrpc.RpcClientConf
+	Mysql        sqlx.Config `json:",optional"` // ArcherGram: gifts count on profiles
 }

@@ -21,6 +21,7 @@ package code
 import (
 	"context"
 
+	"github.com/teamgram/teamgram-server/pkg/code/archergram"
 	"github.com/teamgram/teamgram-server/pkg/code/conf"
 	"github.com/teamgram/teamgram-server/pkg/code/none"
 )
@@ -40,6 +41,8 @@ func NewVerifyCode(c *conf.SmsVerifyCodeConfig) VerifyCodeInterface {
 	// 	return predefined.New(c)
 	case "none":
 		return none.New(c)
+	case "archergram":
+		return archergram.New(c)
 	}
 	return none.New(c)
 }

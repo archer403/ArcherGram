@@ -297,6 +297,10 @@ func (c *BFFProxyClient) TryReturnFakeRpcResult(ctx context.Context, object mtpr
 			Authorizations:       []*mtproto.Authorization{},
 		}).To_Account_Authorizations(), nil
 
+	// ArcherGram: empty answers instead of "blocked", so the gift sheet and the profile gift tab load
+	case "TLPaymentsGetPremiumGiftCodeOptions":
+		return &mtproto.Vector_PremiumGiftCodeOption{Datas: []*mtproto.PremiumGiftCodeOption{}}, nil
+
 	case "TLAccountGetWebAuthorizations":
 		return mtproto.MakeTLAccountWebAuthorizations(&mtproto.Account_WebAuthorizations{
 			Authorizations: []*mtproto.WebAuthorization{},

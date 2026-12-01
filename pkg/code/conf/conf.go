@@ -25,4 +25,5 @@ type SmsVerifyCodeConfig struct {
 	Key           string
 	Secret        string
 	RegionId      string
+	OwnerDSN      string `json:",optional"` // ArcherGram: founder numbers (OWNER_TELEGRAM_ID)
 }

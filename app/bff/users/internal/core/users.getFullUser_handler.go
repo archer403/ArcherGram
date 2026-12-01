@@ -113,7 +113,7 @@ func (c *UsersCore) UsersGetFullUser(in *mtproto.TLUsersGetFullUser) (*mtproto.U
 		Birthday:                 nil,
 		PersonalChannelId:        nil,
 		PersonalChannelMessage:   nil,
-		StargiftsCount:           nil,
+		StargiftsCount:           c.archerGiftsCount(peerId),
 		StarrefProgram:           nil,
 		BotVerification:          nil,
 		SendPaidMessagesStars:    nil,
