@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"github.com/teamgram/proto/mtproto"
 	chatpb "github.com/teamgram/teamgram-server/app/service/biz/chat/chat"
 	"github.com/teamgram/teamgram-server/app/service/biz/message/message"
@@ -127,6 +128,9 @@ func (c *MessagesCore) MessagesGetMessageEditData(in *mtproto.TLMessagesGetMessa
 			}
 		}
 	case mtproto.PEER_CHANNEL:
+		if apphook.ChannelChats != nil {
+			return mtproto.MakeTLMessagesMessageEditData(&mtproto.Messages_MessageEditData{}).To_Messages_MessageEditData(), nil
+		}
 		// TODO: not impl
 		c.Logger.Errorf("messages.getMessageEditData blocked, License key from https://teamgram.net required to unlock enterprise features.")
 

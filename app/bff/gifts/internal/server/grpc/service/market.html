@@ -26,6 +26,10 @@ button{font:inherit;cursor:pointer}
 .nav a:hover{color:#fff;text-decoration:none}.nav a.on{color:#fff;box-shadow:inset 0 -2px 0 var(--blue)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 16px;border-radius:8px;border:0;background:var(--blue);color:#fff;font-weight:600;white-space:nowrap}
 .btn:hover{background:var(--blue2);text-decoration:none}.btn.gray{background:var(--bg3);color:#fff}.btn.gray:hover{background:#34424f}
+.tp{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:14px 0}
+.tpo{display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:12px;background:var(--bg2);border:2px solid transparent;color:#fff;cursor:pointer;text-align:left;font:inherit}
+.tpo:hover{background:var(--bg3)}.tpo.on{border-color:var(--blue)}.tpo b{font-size:18px}.tpo span{color:var(--text2)}
+.tpbox{max-width:620px}.tpnote{color:var(--text2);font-size:13px;margin:10px 0}
 .btn[disabled]{background:var(--bg3);color:var(--text2);cursor:not-allowed}
 .burger{display:none;width:44px;height:44px;border:0;background:none;color:#fff}
 /* layout */
@@ -228,12 +232,13 @@ select{background:var(--bg2);color:#fff;border:1px solid var(--line);border-radi
 <aside class="drawer" id="drawer" aria-label="Меню">
   <button class="x" id="dx" aria-label="Закрыть"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   <div class="dnav"><h5>Маркет</h5>
-    <a class="dl" href="/" data-link>Подарки</a><a class="dl" href="/usernames" data-link>Имена</a><a class="dl" href="/collections" data-link>Коллекции</a><a class="dl" href="/auctions" data-link>Аукционы</a><a class="dl" href="/my" data-link>Мои активы</a></div>
+    <a class="dl" href="/" data-link>Подарки</a><a class="dl" href="/usernames" data-link>Имена</a><a class="dl" href="/collections" data-link>Коллекции</a><a class="dl" href="/auctions" data-link>Аукционы</a><a class="dl" href="/my" data-link>Мои активы</a><a class="dl" href="/topup" data-link>Пополнить звёзды</a></div>
   <h5>Платформа</h5>
   <a class="dl" href="/about" data-link><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>О маркете</a>
   <a class="dl" href="/terms" data-link><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16l1.5 1.5L14 14"/></svg>Условия использования</a>
   <a class="dl" href="/privacy" data-link><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4" stroke-linecap="round"/></svg>Политика конфиденциальности</a>
   <a class="dl" href="/marketplace-rules" data-link><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19h16M6 15l3-8 3 8M7.2 12h3.6M15 7h4M17 7v12"/></svg>Правила маркета</a>
+  <a class="dl" href="https://www.archergram.com/gifts/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-1.5-3-5-4-5.5-1.5S9.5 9 12 9Zm0 0c1.5-3 5-4 5.5-1.5S14.5 9 12 9Z"/></svg>Каталог подарков Telegram</a>
   <div class="bottom" id="dbottom"></div>
 </aside>
 <main><div class="wrap" id="app"></div></main>
@@ -241,7 +246,7 @@ select{background:var(--bg2);color:#fff;border:1px solid var(--line);border-radi
   <a href="/" data-link>Подарки</a><a href="/usernames" data-link>Имена</a><a href="/about" data-link>О маркете</a>
   <a href="/terms" data-link>Условия</a><a href="/privacy" data-link>Конфиденциальность</a><a href="/cookies" data-link>Cookie</a>
   <a href="/marketplace-rules" data-link>Правила маркета</a><a href="/digital-gifts" data-link>Цифровые подарки</a><a href="/trading-policy" data-link>Торговля и передача</a>
-  <a href="https://www.archergram.com/">ArcherGram</a><a href="https://web.archergram.com/">Веб-версия</a>
+  <a href="https://www.archergram.com/gifts/">Каталог подарков Telegram</a><a href="https://www.archergram.com/">ArcherGram</a><a href="https://web.archergram.com/">Веб-версия</a>
 </div></footer>
 <div class="toast" id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
@@ -599,6 +604,41 @@ function codeLogin() {
   };
 }
 
+pages.topup = async (q) => {
+  document.title = 'Пополнить звёзды — ArcherGram Market';
+  const o = await api('topup/options');
+  if (q.get('done') || q.get('failed')) {
+    const id = sessionStorage.getItem('tp_id');
+    app.innerHTML = `<div class="tpbox"><h1>Пополнение звёзд</h1><div class="empty" id="tps">${q.get('failed') ? 'Оплата не прошла. Деньги не списаны.' : 'Проверяем оплату…'}</div><a class="btn" href="/topup" data-link>Пополнить ещё</a></div>`;
+    if (id && !q.get('failed')) {
+      for (let i = 0; i < 40; i++) {
+        let r; try { r = await api('topup/' + encodeURIComponent(id)); } catch (e) { break; }
+        const el = document.getElementById('tps'); if (!el) return;
+        if (r.status === 'CONFIRMED') { el.innerHTML = `<b>Зачислено ${r.stars.toLocaleString('ru-RU')} ★</b>Баланс: ${r.balance.toLocaleString('ru-RU')} ★`; sessionStorage.removeItem('tp_id'); return; }
+        if (r.status === 'CANCELED') { el.textContent = 'Платёж отменён. Деньги не списаны.'; return; }
+        el.textContent = 'Ждём подтверждения банка…';
+        await new Promise((res) => setTimeout(res, 3000));
+      }
+    }
+    return;
+  }
+  if (!o.enabled) { app.innerHTML = '<h1>Пополнение звёзд</h1><div class="empty">Оплата временно недоступна.</div>'; return; }
+  let sel = o.options[0].stars;
+  const fmt = (v) => v.toLocaleString('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  app.innerHTML = `<div class="tpbox"><h1>Пополнение звёзд</h1><p class="lead">Звёзды зачисляются на баланс ArcherGram сразу после оплаты. Оплата через Platega по СБП.</p>
+    <div class="tp" id="tpg">${o.options.map((x) => `<button type="button" class="tpo${x.stars === sel ? ' on' : ''}" data-s="${x.stars}"><b>★ ${x.stars.toLocaleString('ru-RU')}</b><span>${fmt(x.rub)} ₽</span></button>`).join('')}</div>
+    <button class="btn" id="tpb" style="width:100%;min-height:46px">Оплатить по СБП</button>
+    <p class="tpnote">Платёжная система может добавить свою комиссию — итоговая сумма показывается на странице оплаты. Нажимая «Оплатить», вы принимаете <a href="/terms" data-link>условия</a>. Покупка звёзд не возвращается, кроме случаев, указанных в условиях.</p></div>`;
+  const btn = document.getElementById('tpb');
+  const upd = () => { const x = o.options.find((y) => y.stars === sel); btn.textContent = `Оплатить ${fmt(x.rub)} ₽ по СБП`; };
+  upd();
+  document.getElementById('tpg').onclick = (e) => { const b = e.target.closest('.tpo'); if (!b) return; sel = +b.dataset.s; document.querySelectorAll('.tpo').forEach((t) => t.classList.toggle('on', t === b)); upd(); };
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try { const r = await api('topup', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({stars: sel, method: 'sbp'})}); sessionStorage.setItem('tp_id', r.id); location.href = r.url; }
+    catch (e) { btn.disabled = false; if (e.status === 401) { nav('/login?next=/topup'); return; } toast(e.message); }
+  };
+};
 pages.my = async (q) => {
   if (!me) { nav('/login'); return; }
   const tab = q.get('tab') || 'gifts';
@@ -731,7 +771,7 @@ const ROUTES = [
   [/^\/$/, 'gifts', 'gifts'], [/^\/gifts\/?$/, 'gifts', 'gifts'], [/^\/gift\/([^/]+)$/, 'gift', 'gifts'], [/^\/new\/?$/, 'newgifts', 'gifts'],
   [/^\/usernames\/?$/, 'usernames', 'usernames'], [/^\/username\/([^/]+)$/, 'username', 'usernames'],
   [/^\/collections\/?$/, 'collections', 'collections'], [/^\/auctions\/?$/, 'auctions', 'auctions'],
-  [/^\/my\/?$/, 'my', 'my'], [/^\/login\/?$/, 'login', 'my'],
+  [/^\/my\/?$/, 'my', 'my'], [/^\/topup\/?$/, 'topup', 'my'], [/^\/login\/?$/, 'login', 'my'],
 ];
 async function route() {
   const url = new URL(location.href), path = url.pathname;

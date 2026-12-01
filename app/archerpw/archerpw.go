@@ -383,3 +383,7 @@ func Reset(ctx context.Context, userId int64) *mtproto.Account_ResetPasswordResu
 func DeclineReset(ctx context.Context, userId int64) {
 	_, _ = DB.Exec(ctx, "update archer_password set reset_date = 0 where user_id = ?", userId)
 }
+
+// DhPrime / DhG - the 2048-bit safe prime and generator of the DH exchange (calls, secret chats; same as Telegram's)
+func DhPrime() []byte { return append([]byte{}, algoP...) }
+func DhG() int32       { return algoG }

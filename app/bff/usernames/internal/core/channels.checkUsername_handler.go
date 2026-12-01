@@ -20,13 +20,18 @@ package core
 
 import (
 	"github.com/teamgram/proto/mtproto"
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 )
 
 // ChannelsCheckUsername
 // channels.checkUsername#10e6bd2c channel:InputChannel username:string = Bool;
 func (c *UsernamesCore) ChannelsCheckUsername(in *mtproto.TLChannelsCheckUsername) (*mtproto.Bool, error) {
-	// TODO: not impl
-	c.Logger.Errorf("channels.checkUsername blocked, License key from https://teamgram.net required to unlock enterprise features.")
-
+	if apphook.ChannelCheckUsername != nil {
+		ok, err := apphook.ChannelCheckUsername(c.ctx, c.MD.UserId, in.GetChannel().GetChannelId(), in.GetUsername())
+		if err != nil {
+			return nil, err
+		}
+		return mtproto.ToBool(ok), nil
+	}
 	return nil, mtproto.ErrEnterpriseIsBlocked
 }

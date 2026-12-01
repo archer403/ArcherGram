@@ -19,6 +19,8 @@
 package core
 
 import (
+	"context"
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"github.com/teamgram/proto/mtproto"
 	"github.com/teamgram/teamgram-server/app/messenger/sync/sync"
 	"github.com/teamgram/teamgram-server/app/service/biz/chat/chat"
@@ -104,6 +106,8 @@ func (c *NotificationCore) AccountUpdateNotifySettings(in *mtproto.TLAccountUpda
 				c.Logger.Errorf("account.updateNotifySettings - error: %v", err)
 				return nil, err
 			}
+		} else if chats := channelHookChats(c.ctx, c.MD.UserId, peer.PeerId); len(chats) > 0 {
+			peerChannel = chats[0]
 		} else {
 			c.Logger.Errorf("account.updateNotifySettings blocked, License key from https://teamgram.net required to unlock enterprise features.")
 
@@ -149,4 +153,11 @@ func (c *NotificationCore) AccountUpdateNotifySettings(in *mtproto.TLAccountUpda
 
 	// return
 	return mtproto.BoolTrue, nil
+}
+
+func channelHookChats(ctx context.Context, userId, id int64) []*mtproto.Chat {
+	if apphook.ChannelChats == nil {
+		return nil
+	}
+	return apphook.ChannelChats(ctx, userId, id)
 }

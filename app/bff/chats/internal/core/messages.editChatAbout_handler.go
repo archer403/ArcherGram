@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"github.com/teamgram/proto/mtproto"
 	chatpb "github.com/teamgram/teamgram-server/app/service/biz/chat/chat"
 )
@@ -40,6 +41,13 @@ func (c *ChatsCore) MessagesEditChatAbout(in *mtproto.TLMessagesEditChatAbout) (
 			return nil, err
 		}
 	case mtproto.PEER_CHANNEL:
+		if apphook.ChannelEditAbout != nil {
+			ok, err := apphook.ChannelEditAbout(c.ctx, c.MD.UserId, peer.PeerId, in.GetAbout())
+			if err != nil {
+				return nil, err
+			}
+			return mtproto.ToBool(ok), nil
+		}
 		c.Logger.Errorf("messages.editChatAbout blocked, License key from https://teamgram.net required to unlock enterprise features.")
 
 		return nil, mtproto.ErrEnterpriseIsBlocked

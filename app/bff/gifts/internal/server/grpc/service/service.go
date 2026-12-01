@@ -39,6 +39,11 @@ type Service struct {
 	mtproto.UnimplementedRPCMainMiniBotAppsServer
 	mtproto.UnimplementedRPCBotMenuButtonServer
 	mtproto.UnimplementedRPCTwoFaServer
+	mtproto.UnimplementedRPCFragmentCollectiblesServer
+	mtproto.UnimplementedRPCVoipCallsServer
+	mtproto.UnimplementedRPCStoriesServer
+	mtproto.UnimplementedRPCSecretChatsServer
+	mtproto.UnimplementedRPCChannelsServer
 	svcCtx *svc.ServiceContext
 	gc     *giftChanges // GiftService: Telegram gifts from the GiftChanges API (view only)
 }
@@ -61,6 +66,8 @@ func New(ctx *svc.ServiceContext) *Service {
 	s.startBotAPI()
 	s.startMarketBot()
 	go s.startUsernameMarket()
+	go s.storiesInit()
+	go s.channelsInit()
 	archermail.Init(s.db())
 	archerpw.Init(s.db())
 	archerbadge.Start(s.db())
@@ -320,10 +327,14 @@ func (s *Service) PaymentsGetStarGifts(ctx context.Context, in *mtproto.TLPaymen
 		return nil, mtproto.ErrInternalServerError
 	}
 	var hash int32 = 1
+	resale := s.resaleByGift(ctx)
 	list := make([]*mtproto.StarGift, 0, len(gifts))
 	for i := range gifts {
-		hash = hash*31 + int32(gifts[i].Id) + gifts[i].AvailabilityRemains
-		list = append(list, makeStarGift(&gifts[i]))
+		r := resale[gifts[i].Id]
+		hash = hash*31 + int32(gifts[i].Id) + gifts[i].AvailabilityRemains + int32(r.N)*7 + int32(r.Min)
+		sg := makeStarGift(&gifts[i])
+		applyResale(sg, r)
+		list = append(list, sg)
 	}
 	return mtproto.MakeTLPaymentsStarGifts(&mtproto.Payments_StarGifts{
 		Hash:  hash,
@@ -366,49 +377,7 @@ func (s *Service) PaymentsGetSavedStarGifts(ctx context.Context, in *mtproto.TLP
 		return nil, mtproto.ErrInternalServerError
 	}
 
-	cache := map[int64]*giftDO{}
-	userIds := []int64{}
-	list := make([]*mtproto.SavedStarGift, 0, len(rows))
-	for _, r := range rows {
-		g, ok := cache[r.GiftId]
-		if !ok {
-			g, _ = s.loadGift(ctx, r.GiftId)
-			cache[r.GiftId] = g
-		}
-		if g == nil {
-			continue
-		}
-		sg := &mtproto.SavedStarGift{
-			NameHidden:  r.NameHidden != 0,
-			Unsaved:     r.Unsaved != 0,
-			Date:        r.Date,
-			Gift:        makeStarGift(g),
-			PinnedToTop: r.Pinned > 0,
-		}
-		if r.UniqueId != 0 {
-			// upgraded: the collectible with its model / symbol / backdrop
-			if u, err := s.loadUnique(ctx, "id = ?", r.UniqueId); err == nil && u != nil {
-				sg.Gift = s.makeUniqueGift(ctx, u)
-			}
-		} else {
-			sg.ConvertStars = wrapperspb.Int64(g.ConvertStars)
-			sg.CanUpgrade = g.Stars > upgradableFrom
-			if r.PrepaidUpgrade != 0 {
-				sg.UpgradeStars = wrapperspb.Int64(gcUpgradeStars)
-			}
-		}
-		if r.MsgId > 0 {
-			sg.MsgId = wrapperspb.Int32(r.MsgId)
-		}
-		if r.NameHidden == 0 || md.UserId == owner {
-			sg.FromId = mtproto.MakePeerUser(r.FromId)
-			userIds = append(userIds, r.FromId)
-		}
-		if r.Message != "" {
-			sg.Message = textWithEntities(r.Message)
-		}
-		list = append(list, mtproto.MakeTLSavedStarGift(sg).To_SavedStarGift())
-	}
+	list, userIds := s.buildSavedGifts(ctx, md.UserId, owner, rows)
 
 	users := []*mtproto.User{}
 	if len(userIds) > 0 {
@@ -466,6 +435,9 @@ func (s *Service) PaymentsSendStarsForm(ctx context.Context, in *mtproto.TLPayme
 		"select form_id, user_id, peer_id, gift_id, message, hide_name, stars, used, kind, saved_id, include_upgrade from archer_payment_forms where form_id = ? limit 1",
 		in.GetFormId()); err != nil || f.UserId != md.UserId || f.Used != 0 {
 		return nil, errFormExpired
+	}
+	if f.Kind == "resale" {
+		return s.sendResaleForm(ctx, md.UserId, f)
 	}
 	g, err := s.loadGift(ctx, f.GiftId)
 	if err != nil || g == nil {
@@ -583,6 +555,12 @@ func (s *Service) PaymentsSendStarsForm(ctx context.Context, in *mtproto.TLPayme
 func (s *Service) PaymentsGetPaymentForm(ctx context.Context, in *mtproto.TLPaymentsGetPaymentForm) (*mtproto.Payments_PaymentForm, error) {
 	md := metadata.RpcMetadataFromIncoming(ctx)
 	inv := in.GetInvoice()
+	if inv != nil && inv.GetPredicateName() == mtproto.Predicate_inputInvoiceStars {
+		return s.plategaPaymentForm(ctx, md.UserId, inv)
+	}
+	if inv != nil && inv.GetPredicateName() == mtproto.Predicate_inputInvoiceStarGiftResale {
+		return s.resalePaymentForm(ctx, md.UserId, inv)
+	}
 	if inv != nil && inv.GetPredicateName() == mtproto.Predicate_inputInvoiceStarGiftUpgrade {
 		return s.upgradePaymentForm(ctx, md.UserId, inv)
 	}
@@ -687,4 +665,81 @@ func (s *Service) backfillGiftMsgIds(ctx context.Context) {
 		  and cast(json_unquote(json_extract(m.message_data, '$.action.gift.id')) as signed) = s.gift_id
 		order by abs(m.date2 - s.date) limit 1), 0)
 		where s.msg_id = 0 and s.date < unix_timestamp() - 5`)
+}
+
+// buildSavedGifts - profile gift rows as the app shows them (viewer = who asks, owner = whose profile)
+func (s *Service) buildSavedGifts(ctx context.Context, viewer, owner int64, rows []savedDO) ([]*mtproto.SavedStarGift, []int64) {
+	md := struct{ UserId int64 }{viewer}
+	cache := map[int64]*giftDO{}
+	userIds := []int64{}
+	list := make([]*mtproto.SavedStarGift, 0, len(rows))
+	for _, r := range rows {
+		g, ok := cache[r.GiftId]
+		if !ok {
+			g, _ = s.loadGift(ctx, r.GiftId)
+			cache[r.GiftId] = g
+		}
+		if g == nil {
+			continue
+		}
+		sg := &mtproto.SavedStarGift{
+			NameHidden:  r.NameHidden != 0,
+			Unsaved:     r.Unsaved != 0,
+			Date:        r.Date,
+			Gift:        makeStarGift(g),
+			PinnedToTop: r.Pinned > 0,
+		}
+		if r.UniqueId != 0 {
+			// upgraded: the collectible with its model / symbol / backdrop
+			if u, err := s.loadUnique(ctx, "id = ?", r.UniqueId); err == nil && u != nil {
+				sg.Gift = s.makeUniqueGift(ctx, u)
+			}
+		} else {
+			sg.ConvertStars = wrapperspb.Int64(g.ConvertStars)
+			sg.CanUpgrade = g.Stars > upgradableFrom
+			if r.PrepaidUpgrade != 0 {
+				sg.UpgradeStars = wrapperspb.Int64(gcUpgradeStars)
+			}
+		}
+		if r.MsgId > 0 {
+			sg.MsgId = wrapperspb.Int32(r.MsgId)
+		}
+		if r.NameHidden == 0 || md.UserId == owner {
+			sg.FromId = mtproto.MakePeerUser(r.FromId)
+			userIds = append(userIds, r.FromId)
+		}
+		if r.Message != "" {
+			sg.Message = textWithEntities(r.Message)
+		}
+		list = append(list, mtproto.MakeTLSavedStarGift(sg).To_SavedStarGift())
+	}
+
+	return list, userIds
+}
+
+// PaymentsGetSavedStarGift - single gifts by their references (the "View" button of a gift message)
+func (s *Service) PaymentsGetSavedStarGift(ctx context.Context, in *mtproto.TLPaymentsGetSavedStarGift) (*mtproto.Payments_SavedStarGifts, error) {
+	md := metadata.RpcMetadataFromIncoming(ctx)
+	rows := []savedDO{}
+	for _, ref := range in.GetStargift() {
+		id := s.savedGiftId(ctx, md.UserId, ref, 0)
+		if id == 0 {
+			continue
+		}
+		var r savedDO
+		if err := s.db().QueryRowPartial(ctx, &r, "select id, owner_id, from_id, gift_id, message, name_hidden, unsaved, date, msg_id, pinned, unique_id, prepaid_upgrade from archer_saved_gifts where id = ? limit 1", id); err == nil {
+			rows = append(rows, r)
+		}
+	}
+	if len(rows) == 0 {
+		return nil, errSavedGiftInvalid
+	}
+	list, userIds := s.buildSavedGifts(ctx, md.UserId, rows[0].OwnerId, rows)
+	users := []*mtproto.User{}
+	if len(userIds) > 0 {
+		if mUsers, err := s.svcCtx.Dao.UserClient.UserGetMutableUsers(ctx, &userpb.TLUserGetMutableUsers{Id: userIds}); err == nil {
+			users = mUsers.GetUserListByIdList(md.UserId, userIds...)
+		}
+	}
+	return mtproto.MakeTLPaymentsSavedStarGifts(&mtproto.Payments_SavedStarGifts{Count: int32(len(list)), Gifts: list, Chats: []*mtproto.Chat{}, Users: users}).To_Payments_SavedStarGifts(), nil
 }

@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"context"
 
 	"github.com/teamgram/proto/mtproto"
@@ -80,6 +81,7 @@ func (c *DialogsCore) MessagesGetPeerDialogs(in *mtproto.TLMessagesGetPeerDialog
 		peerDialogIdList []int64
 		folderId         int32 = -1
 		peers            []*mtproto.PeerUtil
+		archerChannelIds []int64
 	)
 
 	for _, peer := range in.GetPeers() {
@@ -91,7 +93,7 @@ func (c *DialogsCore) MessagesGetPeerDialogs(in *mtproto.TLMessagesGetPeerDialog
 			case mtproto.PEER_USER:
 			case mtproto.PEER_CHAT:
 			case mtproto.PEER_CHANNEL:
-				c.Logger.Errorf("blocked, License key from https://teamgram.net required to unlock enterprise features.")
+				archerChannelIds = append(archerChannelIds, p.PeerId) // ArcherGram channels
 				continue
 			default:
 				err := mtproto.ErrInputConstructorInvalid
@@ -240,5 +242,13 @@ func (c *DialogsCore) MessagesGetPeerDialogs(in *mtproto.TLMessagesGetPeerDialog
 			return []*mtproto.Chat{}
 		})
 
-	return messageDialogs.ToMessagesPeerDialogs(state), nil
+	res := messageDialogs.ToMessagesPeerDialogs(state)
+	if len(archerChannelIds) > 0 && apphook.ChannelDialogs != nil {
+		dialogs, msgs, chats, users := apphook.ChannelDialogs(c.ctx, c.MD.UserId, archerChannelIds)
+		res.Dialogs = append(res.Dialogs, dialogs...)
+		res.Messages = append(res.Messages, msgs...)
+		res.Chats = append(res.Chats, chats...)
+		res.Users = append(res.Users, users...)
+	}
+	return res, nil
 }

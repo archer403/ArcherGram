@@ -144,6 +144,7 @@ func (s *Server) Initialize() error {
 			Minio:         c.GiftsMinio,
 			AuthsessionClient: c.AuthSessionClient,
 			SyncClient:        c.SyncClient,
+			MediaClient:       c.MediaClient,
 		})
 		mtproto.RegisterRPCGiftsServer(grpcServer, giftsService)
 		mtproto.RegisterRPCStarsServer(grpcServer, giftsService)
@@ -159,6 +160,11 @@ func (s *Server) Initialize() error {
 		mtproto.RegisterRPCMainMiniBotAppsServer(grpcServer, giftsService)
 		mtproto.RegisterRPCBotMenuButtonServer(grpcServer, giftsService)
 		mtproto.RegisterRPCTwoFaServer(grpcServer, giftsService)
+		mtproto.RegisterRPCFragmentCollectiblesServer(grpcServer, giftsService)
+		mtproto.RegisterRPCVoipCallsServer(grpcServer, giftsService)
+		mtproto.RegisterRPCStoriesServer(grpcServer, giftsService)
+		mtproto.RegisterRPCSecretChatsServer(grpcServer, giftsService)
+		mtproto.RegisterRPCChannelsServer(grpcServer, giftsService)
 
 		// premium_helper
 		mtproto.RegisterRPCPremiumServer(

@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"context"
 	"math/rand"
 	"time"
@@ -94,6 +95,19 @@ func (c *MessagesCore) MessagesForwardMessages(in *mtproto.TLMessagesForwardMess
 		return nil, err
 	}
 
+	if toPeer.PeerType == mtproto.PEER_CHANNEL {
+		if apphook.ChannelPostForwarded == nil {
+			return nil, mtproto.ErrEnterpriseIsBlocked
+		}
+		msgs := make([]*mtproto.Message, 0, len(fwdOutboxList))
+		rids := make([]int64, 0, len(fwdOutboxList))
+		for _, o := range fwdOutboxList {
+			msgs = append(msgs, o.Message)
+			rids = append(rids, o.RandomId)
+		}
+		return apphook.ChannelPostForwarded(c.ctx, c.MD.UserId, toPeer.PeerId, msgs, rids)
+	}
+
 	rUpdates, err = c.svcCtx.Dao.MsgClient.MsgSendMessageV2(
 		c.ctx,
 		&msgpb.TLMsgSendMessageV2{
@@ -166,6 +180,14 @@ func (c *MessagesCore) makeForwardMessages(
 
 	switch fromPeer.PeerType {
 	case mtproto.PEER_CHANNEL:
+		if apphook.ChannelMessagesById != nil {
+			boxes, err := apphook.ChannelMessagesById(c.ctx, c.MD.UserId, fromPeer.PeerId, idList)
+			if err != nil {
+				return nil, err
+			}
+			messageList = &message.Vector_MessageBox{Datas: boxes}
+			break
+		}
 		// TODO: not impl
 		c.Logger.Errorf("messages.forwardMessages blocked, License key from https://teamgram.net required to unlock enterprise features.")
 

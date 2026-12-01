@@ -11,6 +11,7 @@ type Config struct {
 	UserClient zrpc.RpcClientConf
 	MsgClient  zrpc.RpcClientConf
 	AuthsessionClient zrpc.RpcClientConf      `json:",optional"`
+	MediaClient       zrpc.RpcClientConf      `json:",optional"`
 	SyncClient        *kafka.KafkaProducerConf `json:",optional"`
 	Mysql      sqlx.Config
 	Minio      MinioConf

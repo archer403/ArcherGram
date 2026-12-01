@@ -164,6 +164,18 @@ var ArcherOwnerCheck func(userId int64) bool
 // shown before the name everywhere - chat list, chat header, profile - like bot_verification_icon in Telegram
 var ArcherBadgeIcon func(userId int64) int64
 
+// ArcherStoriesMaxId - set by the gifts service: the newest active story of a user (the ring around the avatar)
+var ArcherStoriesMaxId func(userId int64) int32
+
+func archerStoriesMax(m *ImmutableUser) *RecentStory {
+	if ArcherStoriesMaxId != nil {
+		if v := ArcherStoriesMaxId(m.Id()); v > 0 {
+			return MakeTLRecentStory(&RecentStory{MaxId: MakeFlagsInt32(v)}).To_RecentStory()
+		}
+	}
+	return m.StoriesMaxId_FLAGRECENTSTORY()
+}
+
 func archerBadgeIcon(userId int64) *wrapperspb.Int64Value {
 	if ArcherBadgeIcon != nil {
 		if v := ArcherBadgeIcon(userId); v != 0 {
@@ -360,7 +372,7 @@ func (m *ImmutableUser) ToUnsafeUser(selfUser *ImmutableUser) *User {
 		BotVerificationIcon:          archerBadgeIcon(m.Id()),
 		Usernames:                    nil,
 		StoriesMaxId_FLAGINT32:       nil,
-		StoriesMaxId_FLAGRECENTSTORY: nil,
+		StoriesMaxId_FLAGRECENTSTORY: archerStoriesMax(m),
 		Color_FLAGPEERCOLOR:          m.Color(),
 		Color:                        m.Color().GetColor(),
 		Color_FLAGINT32:              m.Color().GetColor(),
@@ -476,7 +488,7 @@ func (m *ImmutableUser) ToSelfUser() *User {
 		BotVerificationIcon:          archerBadgeIcon(m.Id()),
 		Usernames:                    nil,
 		StoriesMaxId_FLAGINT32:       m.StoriesMaxId(),
-		StoriesMaxId_FLAGRECENTSTORY: m.StoriesMaxId_FLAGRECENTSTORY(),
+		StoriesMaxId_FLAGRECENTSTORY: archerStoriesMax(m),
 		Color_FLAGPEERCOLOR:          m.Color(),
 		Color:                        m.Color().GetColor(),
 		Color_FLAGINT32:              m.Color().GetColor(),
@@ -605,7 +617,7 @@ func (m *ImmutableUser) ToUser(selfUserId int64) *User {
 		BotVerificationIcon:          archerBadgeIcon(m.Id()),
 		Usernames:                    nil,
 		StoriesMaxId_FLAGINT32:       nil,
-		StoriesMaxId_FLAGRECENTSTORY: nil,
+		StoriesMaxId_FLAGRECENTSTORY: archerStoriesMax(m),
 		Color_FLAGPEERCOLOR:          m.Color(),
 		Color:                        m.Color().GetColor(),
 		Color_FLAGINT32:              m.Color().GetColor(),

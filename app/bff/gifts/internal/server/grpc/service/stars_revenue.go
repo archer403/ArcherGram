@@ -37,5 +37,5 @@ func (s *Service) PaymentsGetStarsRevenueStats(ctx context.Context, in *mtproto.
 
 // PaymentsGetStarsTopupOptions - Stars are not sold for money in ArcherGram
 func (s *Service) PaymentsGetStarsTopupOptions(ctx context.Context, in *mtproto.TLPaymentsGetStarsTopupOptions) (*mtproto.Vector_StarsTopupOption, error) {
-	return &mtproto.Vector_StarsTopupOption{Datas: []*mtproto.StarsTopupOption{}}, nil
+	return &mtproto.Vector_StarsTopupOption{Datas: s.plategaTopupOptions(ctx)}, nil
 }

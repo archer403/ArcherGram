@@ -174,6 +174,14 @@ func (s *Service) marketAPI(w http.ResponseWriter, r *http.Request) {
 	path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/market/api/"), "/")
 	parts := strings.Split(path, "/")
 
+	if path == "platega/callback" {
+		s.plategaCallback(w, r)
+		return
+	}
+	if parts[0] == "topup" {
+		s.marketTopup(ctx, w, r, parts)
+		return
+	}
 	// trading is refused on the server whatever the client sends
 	if parts[0] == "buy" && len(parts) == 3 && parts[1] == "gift" && r.Method == http.MethodPost {
 		s.marketBuyGift(ctx, w, r, parts[2])

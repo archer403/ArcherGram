@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"github.com/teamgram/proto/mtproto"
 	chatpb "github.com/teamgram/teamgram-server/app/service/biz/chat/chat"
 	"github.com/teamgram/teamgram-server/app/service/biz/message/message"
@@ -29,6 +30,9 @@ import (
 // MessagesGetHistory
 // messages.getHistory#4423e6c5 peer:InputPeer offset_id:int offset_date:int add_offset:int limit:int max_id:int min_id:int hash:long = messages.Messages;
 func (c *MessagesCore) MessagesGetHistory(in *mtproto.TLMessagesGetHistory) (*mtproto.Messages_Messages, error) {
+	if p := mtproto.FromInputPeer2(c.MD.UserId, in.Peer); p.IsChannel() && apphook.ChannelGetHistory != nil {
+		return apphook.ChannelGetHistory(c.ctx, in) // ArcherGram channels
+	}
 	// TODO(@benqi): 重复FromInputPeer2
 	var (
 		err  error

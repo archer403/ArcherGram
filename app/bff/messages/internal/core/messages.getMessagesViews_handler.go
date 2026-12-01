@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"github.com/teamgram/proto/mtproto"
 	chatpb "github.com/teamgram/teamgram-server/app/service/biz/chat/chat"
 	"github.com/teamgram/teamgram-server/app/service/biz/message/message"
@@ -55,6 +56,9 @@ import (
 // MessagesGetMessagesViews
 // messages.getMessagesViews#5784d3e1 peer:InputPeer id:Vector<int> increment:Bool = messages.MessageViews;
 func (c *MessagesCore) MessagesGetMessagesViews(in *mtproto.TLMessagesGetMessagesViews) (*mtproto.Messages_MessageViews, error) {
+	if p := mtproto.FromInputPeer2(c.MD.UserId, in.Peer); p.IsChannel() && apphook.ChannelGetMessagesViews != nil {
+		return apphook.ChannelGetMessagesViews(c.ctx, in) // ArcherGram channels
+	}
 	type msgIdPeerIdPair struct {
 		msgId  int32
 		peerId int64

@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"context"
 	"sort"
 
@@ -71,13 +72,13 @@ func (c *DialogsCore) MessagesGetDialogs(in *mtproto.TLMessagesGetDialogs) (*mtp
 		})
 
 	if len(dialogExtList) == 0 {
-		return mtproto.MakeTLMessagesDialogsSlice(&mtproto.Messages_Dialogs{
+		return archerAddChannelDialogs(c.ctx, c.MD.UserId, in, mtproto.MakeTLMessagesDialogsSlice(&mtproto.Messages_Dialogs{
 			Dialogs:  []*mtproto.Dialog{},
 			Messages: []*mtproto.Message{},
 			Chats:    []*mtproto.Chat{},
 			Users:    []*mtproto.User{},
 			Count:    0,
-		}).To_Messages_Dialogs(), nil
+		}).To_Messages_Dialogs()), nil
 	}
 
 	var (
@@ -153,5 +154,25 @@ func (c *DialogsCore) MessagesGetDialogs(in *mtproto.TLMessagesGetDialogs) (*mtp
 			return []*mtproto.Chat{}
 		})
 
-	return messageDialogs.ToMessagesDialogs(dialogCount), nil
+	res := messageDialogs.ToMessagesDialogs(dialogCount)
+	return archerAddChannelDialogs(c.ctx, c.MD.UserId, in, res), nil
+}
+
+// archerAddChannelDialogs - ArcherGram channels join the first page of the chat list (newest first)
+func archerAddChannelDialogs(ctx context.Context, uid int64, in *mtproto.TLMessagesGetDialogs, res *mtproto.Messages_Dialogs) *mtproto.Messages_Dialogs {
+	if apphook.ChannelDialogs == nil || in.OffsetDate != 0 || in.OffsetId != 0 || in.GetFolderId().GetValue() != 0 {
+		return res
+	}
+	dialogs, msgs, chats, users := apphook.ChannelDialogs(ctx, uid, nil)
+	if len(dialogs) == 0 {
+		return res
+	}
+	res.Dialogs = append(dialogs, res.Dialogs...)
+	res.Messages = append(res.Messages, msgs...)
+	res.Chats = append(res.Chats, chats...)
+	res.Users = append(res.Users, users...)
+	if res.Count > 0 {
+		res.Count += int32(len(dialogs))
+	}
+	return res
 }

@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"github.com/teamgram/proto/mtproto"
 	"github.com/teamgram/teamgram-server/app/messenger/sync/sync"
 	chatpb "github.com/teamgram/teamgram-server/app/service/biz/chat/chat"
@@ -67,6 +68,8 @@ func (c *DraftsCore) MessagesClearAllDrafts(in *mtproto.TLMessagesClearAllDrafts
 			if c.svcCtx.Plugin != nil {
 				chats := c.svcCtx.Plugin.GetChannelListByIdList(c.ctx, c.MD.UserId, peer.PeerId)
 				syncUpdates.PushChat(chats...)
+			} else if apphook.ChannelChats != nil {
+				syncUpdates.PushChat(apphook.ChannelChats(c.ctx, c.MD.UserId, peer.PeerId)...)
 			} else {
 				c.Logger.Errorf("messages.clearAllDrafts blocked, License key from https://teamgram.net required to unlock enterprise features.")
 				return nil, mtproto.ErrEnterpriseIsBlocked

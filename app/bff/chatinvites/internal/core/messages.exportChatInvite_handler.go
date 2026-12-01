@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	"github.com/teamgram/proto/mtproto"
 	chatpb "github.com/teamgram/teamgram-server/app/service/biz/chat/chat"
 )
@@ -26,6 +27,9 @@ import (
 // MessagesExportChatInvite
 // messages.exportChatInvite#a02ce5d5 flags:# legacy_revoke_permanent:flags.2?true request_needed:flags.3?true peer:InputPeer expire_date:flags.0?int usage_limit:flags.1?int title:flags.4?string = ExportedChatInvite;
 func (c *ChatInvitesCore) MessagesExportChatInvite(in *mtproto.TLMessagesExportChatInvite) (*mtproto.ExportedChatInvite, error) {
+	if p := mtproto.FromInputPeer2(c.MD.UserId, in.Peer); p.IsChannel() && apphook.ChannelExportInvite != nil {
+		return apphook.ChannelExportInvite(c.ctx, in) // ArcherGram channels
+	}
 	var (
 		peer               = mtproto.FromInputPeer2(c.MD.UserId, in.Peer)
 		err                error

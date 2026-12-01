@@ -212,16 +212,23 @@ func (s *Service) deliverUnique(ctx context.Context, from, authKeyId, to int64, 
 
 // buyUnique - buy a listed collectible for its price (Stars or GRAM); the seller receives 80%
 func (s *Service) buyUnique(ctx context.Context, buyer, authKeyId int64, u *uniqueDO, expectAmount int64, expectTon bool) error {
+	_, err := s.buyUniqueFor(ctx, buyer, 0, buyer, u, expectAmount, expectTon)
+	return err
+}
+
+// buyUniqueFor - buyer pays, the collectible goes to recipient (the buyer or a friend it is bought for)
+// authKeyId != 0: the purchase message is sent from the buyer's session and its updates are returned
+func (s *Service) buyUniqueFor(ctx context.Context, buyer, authKeyId, recipient int64, u *uniqueDO, expectAmount int64, expectTon bool) (*mtproto.Updates, error) {
 	r := s.resellOf(ctx, u.Id)
 	if r.Amount <= 0 {
-		return errNotForSale
+		return nil, errNotForSale
 	}
 	if r.Amount != expectAmount || r.Ton != expectTon {
-		return errPriceChanged
+		return nil, errPriceChanged
 	}
 	seller := u.OwnerId
 	if seller == buyer {
-		return errBuyOwnGift
+		return nil, errBuyOwnGift
 	}
 	col := "balance"
 	if r.Ton {
@@ -231,20 +238,20 @@ func (s *Service) buyUnique(ctx context.Context, buyer, authKeyId int64, u *uniq
 	if !free {
 		res, err := s.db().Exec(ctx, "update archer_stars_balance set "+col+" = "+col+" - ? where user_id = ? and "+col+" >= ?", r.Amount, buyer, r.Amount)
 		if err != nil {
-			return mtproto.ErrInternalServerError
+			return nil, mtproto.ErrInternalServerError
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
 			if r.Ton {
-				return errGramTooLow
+				return nil, errGramTooLow
 			}
-			return errBalanceTooLow
+			return nil, errBalanceTooLow
 		}
 	}
-	if err := s.moveUnique(ctx, u, seller, buyer, r.Amount, r.Ton); err != nil {
+	if err := s.moveUnique(ctx, u, seller, recipient, r.Amount, r.Ton); err != nil {
 		if !free {
 			_, _ = s.db().Exec(ctx, "update archer_stars_balance set "+col+" = "+col+" + ? where user_id = ?", r.Amount, buyer)
 		}
-		return err
+		return nil, err
 	}
 	gain := r.Amount * resaleSellerPermille / 1000
 	_, _ = s.db().Exec(ctx, "insert into archer_stars_balance(user_id, "+col+") values (?, ?) on duplicate key update "+col+" = "+col+" + values("+col+")", seller, gain)
@@ -252,8 +259,18 @@ func (s *Service) buyUnique(ctx context.Context, buyer, authKeyId int64, u *uniq
 	s.logTx(ctx, buyer, seller, -r.Amount, r.Ton, "buy", u.Title, u.GiftId)
 	s.logTx(ctx, seller, buyer, gain, r.Ton, "sell", u.Title, u.GiftId)
 	ra := resellAmounts(r)
-	_, _ = s.deliverUnique(ctx, seller, 0, buyer, u, &mtproto.MessageAction{Saved: true, ResaleAmount: firstAmount(ra)})
-	return nil
+	if recipient == buyer {
+		if authKeyId != 0 {
+			// in the app: "You bought this gift for N Stars" in the chat with the seller
+			upd, _ := s.deliverUnique(ctx, buyer, authKeyId, seller, u, &mtproto.MessageAction{Saved: true, ResaleAmount: firstAmount(ra)})
+			return upd, nil
+		}
+		upd, _ := s.deliverUnique(ctx, seller, 0, buyer, u, &mtproto.MessageAction{Saved: true, ResaleAmount: firstAmount(ra)})
+		return upd, nil
+	}
+	// bought as a gift: the buyer sends it
+	upd, _ := s.deliverUnique(ctx, buyer, authKeyId, recipient, u, &mtproto.MessageAction{ResaleAmount: firstAmount(ra)})
+	return upd, nil
 }
 
 func firstAmount(a []*mtproto.StarsAmount) *mtproto.StarsAmount {

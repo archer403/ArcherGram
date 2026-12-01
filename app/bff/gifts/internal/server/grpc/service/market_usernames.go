@@ -120,7 +120,7 @@ func (s *Service) pushUsername(ctx context.Context, uid int64, name string) {
 	_, _ = s.svcCtx.Dao.SyncClient.SyncPushUpdates(ctx, &syncpb.TLSyncPushUpdates{
 		UserId: uid,
 		Updates: mtproto.MakeUpdatesByUpdates(mtproto.MakeTLUpdateUserName(&mtproto.Update{
-			UserId: uid, FirstName: u.FirstName(), LastName: u.LastName(), Username: name,
+			UserId: uid, FirstName: u.FirstName(), LastName: u.LastName(), Username: u.Username(), Usernames: u.Usernames(),
 		}).To_Update()),
 	})
 }
@@ -150,17 +150,61 @@ func (s *Service) setUsername(ctx context.Context, uid int64, name string) error
 	return nil
 }
 
+// flushUsernames - the user service drops its cached user (with the usernames list) and the apps get the new list
+func (s *Service) flushUsernames(ctx context.Context, uid int64) {
+	main := s.currentUsername(ctx, uid)
+	_, _ = s.svcCtx.Dao.UserClient.UserUpdateUsername(ctx, &userpb.TLUserUpdateUsername{UserId: uid, Username: main})
+	s.pushUsername(ctx, uid, main)
+}
+
+// attachCollectible - the collectible shows on the profile: as the main username when there is none,
+// otherwise as an extra, non-editable one ("а также @name")
+func (s *Service) attachCollectible(ctx context.Context, uid int64, name string) error {
+	main := s.currentUsername(ctx, uid)
+	if main == "" {
+		return s.setUsername(ctx, uid, name)
+	}
+	if strings.EqualFold(main, name) {
+		return nil
+	}
+	if _, err := s.db().Exec(ctx, `insert into username(username, peer_type, peer_id, editable, active, order2, deleted) values (?, 2, ?, 0, 1, ?, 0)
+		on duplicate key update peer_type = 2, peer_id = values(peer_id), editable = 0, active = 1, order2 = values(order2), deleted = 0`, name, uid, time.Now().Unix()); err != nil {
+		return err
+	}
+	s.flushUsernames(ctx, uid)
+	return nil
+}
+
+// detachUsername - the name leaves the profile it is on (main or extra)
+func (s *Service) detachUsername(ctx context.Context, uid int64, name string) {
+	if strings.EqualFold(s.currentUsername(ctx, uid), name) {
+		_ = s.setUsername(ctx, uid, "")
+		return
+	}
+	if res, err := s.db().Exec(ctx, "delete from username where username = ? and peer_type = 2 and peer_id = ?", name, uid); err == nil {
+		if n, _ := res.RowsAffected(); n > 0 {
+			s.flushUsernames(ctx, uid)
+		}
+	}
+}
+
+func (s *Service) onProfile(ctx context.Context, uid int64, name string) bool {
+	if strings.EqualFold(s.currentUsername(ctx, uid), name) {
+		return true
+	}
+	var r struct {
+		Id int64 `db:"peer_id"`
+	}
+	return s.db().QueryRowPartial(ctx, &r, "select peer_id from username where username = ? and peer_type = 2 and peer_id = ? and deleted = 0 limit 1", name, uid) == nil && r.Id != 0
+}
+
 // moveUsername - a collectible goes from seller to buyer
 func (s *Service) moveUsername(ctx context.Context, name string, from, to int64) {
-	if s.currentUsername(ctx, from) == name {
-		_ = s.setUsername(ctx, from, "")
-	}
+	s.detachUsername(ctx, from, name)
 	_, _ = s.db().Exec(ctx, "update archer_collectible_usernames set owner_id = ? where username = ?", to, name)
 	_, _ = s.db().Exec(ctx, "delete from archer_username_lots where username = ?", name)
-	if s.currentUsername(ctx, to) == "" {
-		if err := s.setUsername(ctx, to, name); err != nil {
-			logx.Errorf("username %s -> %d: %v", name, to, err)
-		}
+	if err := s.attachCollectible(ctx, to, name); err != nil {
+		logx.Errorf("username %s -> %d: %v", name, to, err)
 	}
 }
 
@@ -188,7 +232,7 @@ func (s *Service) settleLot(ctx context.Context, l *unameLot, buyer, amount int6
 	s.unameEvent(ctx, l.Username, kind, l.OwnerId, buyer, amount)
 	s.moveUsername(ctx, l.Username, l.OwnerId, buyer)
 	s.marketNotify(ctx, l.OwnerId, fmt.Sprintf("Имя @%s продано за %s. Вам зачислено %s (комиссия 5%%).", l.Username, gramText(amount), gramText(gain)))
-	s.marketNotify(ctx, buyer, fmt.Sprintf("Коллекционное имя @%s теперь ваше. Если у вас уже было имя, назначьте новое в «Моих активах» на маркете или в настройках ArcherGram.", l.Username))
+	s.marketNotify(ctx, buyer, fmt.Sprintf("Коллекционное имя @%s теперь ваше и уже добавлено в ваш профиль.", l.Username))
 }
 
 func (s *Service) finishAuctions(ctx context.Context) {
@@ -303,8 +347,8 @@ func (s *Service) marketUsernameAPI(ctx context.Context, w http.ResponseWriter, 
 			marketErr(w, 400, "listed", "Снимите имя с продажи, чтобы назначить его")
 			return
 		}
-		if err := s.setUsername(ctx, uid, name); err != nil {
-			marketErr(w, 400, "assign", "Не удалось назначить имя")
+		if err := s.attachCollectible(ctx, uid, name); err != nil {
+			marketErr(w, 400, "assign", "Не удалось добавить имя в профиль")
 			return
 		}
 	case "buy":
@@ -484,7 +528,7 @@ func (s *Service) marketMyUsernames(ctx context.Context, uid int64) map[string]i
 	list := []map[string]interface{}{}
 	curCollectible := false
 	for _, n := range names {
-		m := map[string]interface{}{"username": n.Username, "created": n.Created, "assigned": strings.EqualFold(n.Username, cur)}
+		m := map[string]interface{}{"username": n.Username, "created": n.Created, "assigned": s.onProfile(ctx, uid, n.Username)}
 		if strings.EqualFold(n.Username, cur) {
 			curCollectible = true
 		}
@@ -498,4 +542,31 @@ func (s *Service) marketMyUsernames(ctx context.Context, uid int64) map[string]i
 		res["basic"] = cur
 	}
 	return res
+}
+
+// FragmentGetCollectibleInfo
+// fragment.getCollectibleInfo collectible:InputCollectible = fragment.CollectibleInfo;
+// The "collectible username" sheet: when and for how much it was bought on ArcherGram Market (in GRAM)
+func (s *Service) FragmentGetCollectibleInfo(ctx context.Context, in *mtproto.TLFragmentGetCollectibleInfo) (*mtproto.Fragment_CollectibleInfo, error) {
+	name := strings.TrimPrefix(in.GetCollectible().GetUsername(), "@")
+	var c struct {
+		Created int64 `db:"created"`
+	}
+	if name == "" || s.db().QueryRowPartial(ctx, &c, "select created from archer_collectible_usernames where username = ? limit 1", name) != nil {
+		return nil, mtproto.ErrUsernameNotOccupied
+	}
+	var e struct {
+		Amount int64 `db:"amount"`
+		Date   int64 `db:"date"`
+	}
+	date, amount := c.Created, int64(0)
+	if s.db().QueryRowPartial(ctx, &e, "select amount, date from archer_username_events where username = ? and kind in ('sale', 'auction') order by id desc limit 1", name) == nil && e.Date > 0 {
+		date, amount = e.Date, e.Amount
+	}
+	return mtproto.MakeTLFragmentCollectibleInfo(&mtproto.Fragment_CollectibleInfo{
+		PurchaseDate:   int32(date),
+		CryptoCurrency: "TON", // shown as GRAM by the app
+		CryptoAmount:   amount,
+		Url:            "https://market.archergram.com/username/" + name,
+	}).To_Fragment_CollectibleInfo(), nil
 }
