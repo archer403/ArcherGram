@@ -39,6 +39,8 @@ func (s *Service) appConfigFor(ctx context.Context, userId int64) map[string]int
 		return out
 	}
 	out["archergram_card_url"] = adminBaseURL + "/card/edit?t=" + adminSign(userId, time.Now().Add(24*time.Hour).Unix())
+	out["archergram_decor_url"] = adminBaseURL + "/decor/edit?t=" + adminSign(userId, time.Now().Add(24*time.Hour).Unix())
+	out["archergram_decor_base"] = adminBaseURL + "/decor/"
 	if s.isOwner(ctx, userId) {
 		out["archergram_admin_url"] = adminBaseURL + "/auth?t=" + adminSign(userId, time.Now().Add(24*time.Hour).Unix())
 	}

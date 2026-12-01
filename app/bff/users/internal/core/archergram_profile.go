@@ -8,7 +8,16 @@ import (
 )
 
 // ArcherRatingLevels - stars needed for each level (index = level); shared with the admin panel
-var ArcherRatingLevels = []int64{0, 1, 3000, 12000, 30000, 70000, 150000, 300000, 600000, 1000000, 2000000}
+// (levels 1..10 as before; every level after the 10th costs 1 000 000 more stars, up to level 100)
+var ArcherRatingLevels = archerBuildLevels()
+
+func archerBuildLevels() []int64 {
+	l := []int64{0, 1, 3000, 12000, 30000, 70000, 150000, 300000, 600000, 1000000, 2000000}
+	for len(l) <= 100 {
+		l = append(l, l[len(l)-1]+1000000)
+	}
+	return l
+}
 
 func archerLevel(stars int64) (level int32, cur int64, next *wrapperspb.Int64Value) {
 	for i := len(ArcherRatingLevels) - 1; i >= 1; i-- {

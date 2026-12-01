@@ -166,6 +166,23 @@ var badgeCrown []byte
 //go:embed badge_frozen.json
 var badgeFrozen []byte
 
+// the role badges (Lottie traced from the badge pictures, 512x512, a soft 2 s "breathing" loop)
+//
+//go:embed badge_owner_dev.json
+var badgeOwnerDev []byte
+
+//go:embed badge_verified.json
+var badgeVerified []byte
+
+//go:embed badge_official_bot.json
+var badgeOfficialBot []byte
+
+//go:embed badge_founder.json
+var badgeFounder []byte
+
+//go:embed badge_admin.json
+var badgeAdmin []byte
+
 // Badge - one icon the admin panel can give
 type Badge struct {
 	Key   string `json:"key"`
@@ -181,10 +198,15 @@ var badgeDefs = []struct {
 	{"dev_white", "Разработчик (белый)", &badgeDevWhite},
 	{"crown", "Владелец (корона)", &badgeCrown},
 	{"frozen_spin", "Заморожен (снежинка)", &badgeFrozen},
+	{"owner_dev", "Владелец и разработчик", &badgeOwnerDev},
+	{"verified", "Verified", &badgeVerified},
+	{"official_bot", "Официальный бот", &badgeOfficialBot},
+	{"founder", "Основатель", &badgeFounder},
+	{"admin", "Администратор", &badgeAdmin},
 }
 
 // ensureBadges - the badge animations as documents (TGS = gzipped Lottie JSON), served like gift animations
-func (s *Service) ensureBadges(ctx context.Context) []Badge {
+func (s *Service) ensureBadgesTGS(ctx context.Context) []Badge {
 	out := []Badge{}
 	if s.gc == nil || s.gc.minio == nil {
 		return out

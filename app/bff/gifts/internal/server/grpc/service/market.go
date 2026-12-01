@@ -412,7 +412,7 @@ func (s *Service) marketMedia(w http.ResponseWriter, r *http.Request, idStr stri
 		Mime string `db:"mime"`
 	}
 	ctx := r.Context()
-	if err = s.db().QueryRowPartial(ctx, &m, `select 'application/x-tgsticker' mime from archer_tg_docs where document_id = ?
+	if err = s.db().QueryRowPartial(ctx, &m, `select if(doc_key like 'badgeimg:%', 'image/webp', 'application/x-tgsticker') mime from archer_tg_docs where document_id = ?
 		union all select mime from archer_stickers where doc_id = ?
 		union all select mime_type mime from archer_star_gifts where document_id = ? limit 1`, id, id, id); err != nil {
 		http.NotFound(w, r)

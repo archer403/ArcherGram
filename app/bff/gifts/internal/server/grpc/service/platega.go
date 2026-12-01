@@ -85,6 +85,8 @@ func (s *Service) plategaInit() {
 			amount double not null, method int not null, status varchar(32) not null default 'PENDING', credited tinyint not null default 0,
 			redirect varchar(1024) not null default '', form_id bigint not null default 0, created bigint not null, updated bigint not null,
 			key(user_id), key(status, created), key(form_id))`)
+		_, _ = s.db().Exec(ctx, "alter table archer_platega_tx add column purpose varchar(16) not null default 'stars'")
+		_, _ = s.db().Exec(ctx, "alter table archer_platega_tx add column ref bigint not null default 0")
 		go func() {
 			for {
 				time.Sleep(time.Minute)
@@ -192,6 +194,8 @@ func (s *Service) plategaCreate(ctx context.Context, uid, stars int64, method in
 }
 
 type plategaTx struct {
+	Purpose  string  `db:"purpose"`
+	Ref      int64   `db:"ref"`
 	Id       string  `db:"id"`
 	UserId   int64   `db:"user_id"`
 	Stars    int64   `db:"stars"`
@@ -205,7 +209,7 @@ type plategaTx struct {
 
 func (s *Service) plategaLoad(ctx context.Context, where string, arg interface{}) *plategaTx {
 	var t plategaTx
-	if err := s.db().QueryRowPartial(ctx, &t, "select id, user_id, stars, amount, status, credited, redirect, form_id, created from archer_platega_tx where "+where+" limit 1", arg); err != nil || t.Id == "" {
+	if err := s.db().QueryRowPartial(ctx, &t, "select purpose, ref, id, user_id, stars, amount, status, credited, redirect, form_id, created from archer_platega_tx where "+where+" limit 1", arg); err != nil || t.Id == "" {
 		return nil
 	}
 	return &t
@@ -243,6 +247,10 @@ func (s *Service) plategaCredit(ctx context.Context, t *plategaTx) {
 	if n, _ := res.RowsAffected(); n != 1 {
 		return // already credited
 	}
+	if t.Purpose == "decor" {
+		s.decorPaidRub(ctx, t.Ref, t.Id) // the moderation fee of an own avatar frame
+		return
+	}
 	_, _ = s.db().Exec(ctx, "insert into archer_stars_balance(user_id, balance) values (?, ?) on duplicate key update balance = balance + values(balance)", t.UserId, t.Stars)
 	s.logTx(ctx, t.UserId, 0, t.Stars, false, "topup", fmt.Sprintf("Пополнение через Platega, %.0f ₽", t.Amount), 0)
 	logx.WithContext(ctx).Infof("platega %s: +%d stars to %d", t.Id, t.Stars, t.UserId)
@@ -261,7 +269,7 @@ func (s *Service) plategaCredit(ctx context.Context, t *plategaTx) {
 // pending payments of the last 2 hours, in case a callback never arrives
 func (s *Service) plategaPoll(ctx context.Context) {
 	var list []*plategaTx
-	_ = s.db().QueryRowsPartial(ctx, &list, "select id, user_id, stars, amount, status, credited, redirect, form_id, created from archer_platega_tx where status = 'PENDING' and created > ? limit 200", time.Now().Add(-2*time.Hour).Unix())
+	_ = s.db().QueryRowsPartial(ctx, &list, "select purpose, ref, id, user_id, stars, amount, status, credited, redirect, form_id, created from archer_platega_tx where status = 'PENDING' and created > ? limit 200", time.Now().Add(-2*time.Hour).Unix())
 	for _, t := range list {
 		s.plategaSync(ctx, t)
 	}
@@ -407,4 +415,32 @@ func (s *Service) PaymentsSendPaymentForm(ctx context.Context, in *mtproto.TLPay
 	}
 	// not paid yet: show the payment page again
 	return mtproto.MakeTLPaymentsPaymentVerificationNeeded(&mtproto.Payments_PaymentResult{Url: t.Redirect}).To_Payments_PaymentResult(), nil
+}
+
+// plategaCreateFor - a ruble payment for something other than Stars (purpose + ref say what it pays for)
+func (s *Service) plategaCreateFor(ctx context.Context, uid int64, purpose string, ref int64, amount float64, description string) (string, string, error) {
+	s.plategaInit()
+	u := s.bapiUserRow(ctx, uid)
+	body := map[string]interface{}{
+		"paymentMethod":  plategaSBP,
+		"paymentDetails": map[string]interface{}{"amount": amount, "currency": "RUB"},
+		"description":    description,
+		"return":         adminBaseURL + "/decor/edit?paid=1",
+		"failedUrl":      adminBaseURL + "/decor/edit?failed=1",
+		"payload":        fmt.Sprintf("ag:%s:%d", purpose, ref),
+		"metadata": map[string]interface{}{"userId": strconv.FormatInt(uid, 10), "userName": u.First, "user_email": fmt.Sprintf("%d@archergram.com", uid)},
+	}
+	res, err := s.plategaCall(ctx, http.MethodPost, "/transaction/process", body)
+	if err != nil {
+		logx.WithContext(ctx).Errorf("platega create %s: %v", purpose, err)
+		return "", "", err
+	}
+	id, redirect := str(res, "transactionId"), str(res, "redirect")
+	if id == "" || redirect == "" {
+		return "", "", fmt.Errorf("platega: empty answer")
+	}
+	now := time.Now().Unix()
+	_, err = s.db().Exec(ctx, "insert into archer_platega_tx(id, user_id, stars, amount, method, redirect, form_id, created, updated, purpose, ref) values (?, ?, 0, ?, ?, ?, 0, ?, ?, ?, ?)",
+		id, uid, amount, plategaSBP, redirect, now, now, purpose, ref)
+	return id, redirect, err
 }

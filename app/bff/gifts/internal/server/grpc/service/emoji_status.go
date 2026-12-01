@@ -6,6 +6,7 @@ package service
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/teamgram/proto/mtproto"
 	"github.com/teamgram/proto/mtproto/rpc/metadata"
@@ -157,6 +158,12 @@ func (s *Service) MessagesGetCustomEmojiDocuments(ctx context.Context, in *mtpro
 	for _, id := range in.GetDocumentId() {
 		d := &tgDoc{}
 		if err := s.db().QueryRowPartial(ctx, d, "select document_id, access_hash, doc_size from archer_tg_docs where document_id = ? limit 1", id); err == nil {
+			var kind struct{ Key string `db:"doc_key"` }
+			_ = s.db().QueryRowPartial(ctx, &kind, "select doc_key from archer_tg_docs where document_id = ? limit 1", id)
+			if strings.HasPrefix(kind.Key, badgeImgPrefix) {
+				out = append(out, webpBadgeDocument(d))
+				continue
+			}
 			out = append(out, tgsDocument(d, "\U0001F381"))
 			continue
 		}

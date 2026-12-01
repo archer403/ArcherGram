@@ -95,6 +95,11 @@ func (s *Service) startAdmin() {
 	mux.HandleFunc("/card/media/", s.cardMedia)
 	mux.HandleFunc("/card/", s.cardPublic)
 	mux.HandleFunc("/botfather/", s.botFatherApp)
+	mux.HandleFunc("/decor/edit", s.decorEdit)
+	mux.HandleFunc("/decor/api/", s.decorAPI)
+	mux.HandleFunc("/decor/u", s.decorUsers)
+	mux.HandleFunc("/decor/f/", s.decorFile)
+	mux.HandleFunc("/decor/template.png", s.decorTemplate)
 	mux.HandleFunc("/market/api/", s.marketAPI)
 	mux.HandleFunc("/market/", s.marketPage)
 	mux.HandleFunc("/api/", s.adminAPI)
@@ -245,6 +250,8 @@ func (s *Service) adminAPI(w http.ResponseWriter, r *http.Request) {
 			rows = []adminUserRow{}
 		}
 		writeJSON(w, rows)
+	case path == "decor" || strings.HasPrefix(path, "decor/"):
+		s.decorAdmin(ctx, w, r, adminId, path)
 	case path == "appeals" && r.Method == http.MethodGet:
 		writeJSON(w, s.listAppeals(ctx))
 	case strings.HasPrefix(path, "appeal/") && r.Method == http.MethodPost:
@@ -347,7 +354,14 @@ func (s *Service) adminAPI(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-var adminLevels = []int64{0, 1, 3000, 12000, 30000, 70000, 150000, 300000, 600000, 1000000, 2000000}
+// same table as ArcherRatingLevels (bff/users): levels 1..10, then +1 000 000 stars per level up to 100
+var adminLevels = func() []int64 {
+	l := []int64{0, 1, 3000, 12000, 30000, 70000, 150000, 300000, 600000, 1000000, 2000000}
+	for len(l) <= 100 {
+		l = append(l, l[len(l)-1]+1000000)
+	}
+	return l
+}()
 
 // flushUser - re-reads the user record into the cache (the user service drops the cached copy on any update)
 func (s *Service) flushUser(ctx context.Context, uid int64) {

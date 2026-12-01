@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Украшение аватара</title>
+<style>
+:root{--bg:#181818;--bar:#212121;--div:#2c2c2c;--text:#fff;--sub:#8e8e93;--accent:#3e88f7;--red:#ff5c5c;--gold:#ffb43a;--green:#3fbf6f;--chip:#2c2c2c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.35 Roboto,-apple-system,system-ui,sans-serif;overscroll-behavior:none}
+button{font:inherit;cursor:pointer}
+.bar{position:sticky;top:0;z-index:5;background:var(--bar);display:flex;align-items:center;height:52px;padding:0 14px;gap:8px;box-shadow:0 1px 0 var(--div)}
+.bar .t{flex:1;font-size:18px;font-weight:500}
+.bal{color:var(--gold);font-weight:500;font-size:14px}
+.wrap{max-width:560px;margin:0 auto;padding:14px}
+.hero{display:flex;flex-direction:column;align-items:center;padding:8px 0 14px}
+.av{position:relative;width:148px;height:148px}
+.av .ph{position:absolute;inset:12.5%;border-radius:50%;background:linear-gradient(135deg,#5a8dee,#a067e8);display:grid;place-items:center;font-size:44px;font-weight:600}
+.av img.fr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .2s}
+.hero .nm{margin-top:8px;font-weight:500}
+.hero .st{color:var(--sub);font-size:13px;margin-top:2px}
+.search{width:100%;height:40px;border-radius:12px;border:0;background:var(--bar);color:var(--text);padding:0 14px;font-size:15px;outline:none}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;background:var(--chip);color:var(--sub);border-radius:16px;padding:7px 13px;font-size:14px}
+.chip.on{background:var(--accent);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(min-width:480px){.grid{grid-template-columns:repeat(4,1fr)}}
+.it{background:var(--bar);border-radius:14px;padding:8px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid transparent;transition:transform .15s,border-color .15s;cursor:pointer;text-align:center}
+.it:active{transform:scale(.97)}
+.it.sel{border-color:var(--accent)}
+.it .pv{position:relative;width:100%;aspect-ratio:1}
+.it .pv .ph{position:absolute;inset:12.5%;border-radius:50%;background:#3a3a3c}
+.it .pv img{position:absolute;inset:0;width:100%;height:100%}
+.it .n{font-size:13px;font-weight:500;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .p{font-size:12px;color:var(--sub)}
+.it .p.free{color:var(--green)}.it .p.prem{color:#b88cff}.it .p.own{color:var(--accent)}
+.add{background:transparent;border:1.5px dashed #3a3a3c;color:var(--accent);justify-content:center;min-height:150px;font-weight:500}
+.add b{font-size:30px;font-weight:400;line-height:1}
+.sheet{position:fixed;inset:0;z-index:20;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
+.sheet.on{display:flex}
+.sh{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--bar);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));animation:up .22s ease}
+@keyframes up{from{transform:translateY(40px);opacity:.5}to{transform:none;opacity:1}}
+.sh h3{margin:2px 0 6px;font-size:19px}
+.sh p,.sh li{color:#c9c9ce;font-size:14px}
+.sh ul{padding-left:18px;margin:6px 0}
+.btn{display:block;width:100%;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:500;padding:13px;font-size:15px;margin-top:10px}
+.btn.gray{background:#2c2c2e;color:#fff}.btn[disabled]{opacity:.45}
+.row{display:flex;gap:8px}.row .btn{flex:1}
+.pay{display:flex;align-items:center;justify-content:space-between;background:#2c2c2e;border-radius:12px;padding:12px;margin-top:8px;border:2px solid transparent}
+.pay.on{border-color:var(--accent)}.pay.off{opacity:.45}
+.pay small{display:block;color:var(--sub);font-size:12px;margin-top:2px}
+.warn{background:rgba(255,180,58,.12);color:var(--gold);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:10px}
+.sub{display:flex;gap:12px;align-items:center;background:var(--bar);border-radius:14px;padding:10px;margin-bottom:8px}
+.sub img{width:56px;height:56px}
+.sub .s{font-size:12px;color:var(--sub)}
+.tag{display:inline-block;font-size:12px;border-radius:8px;padding:2px 8px;background:#2c2c2e}
+.tag.ok{color:var(--green)}.tag.no{color:var(--red)}.tag.wait{color:var(--gold)}
+.note{color:var(--sub);font-size:13px;padding:8px 2px}
+.toast{position:fixed;left:12px;right:12px;bottom:16px;max-width:520px;margin:0 auto;background:#333;color:#fff;border-radius:10px;padding:13px 16px;transform:translateY(150%);transition:transform .2s;z-index:30}
+.toast.on{transform:none}
+a{color:var(--accent)}
+.empty{color:var(--sub);text-align:center;padding:30px 0}
+</style>
+</head>
+<body>
+<div class="bar"><div class="t">Украшение аватара</div><div class="bal" id="bal"></div></div>
+<div class="wrap">
+  <div class="hero">
+    <div class="av"><div class="ph" id="ph">A</div><img class="fr" id="heroFr" alt=""></div>
+    <div class="nm" id="nm"></div><div class="st" id="st"></div>
+  </div>
+  <input class="search" id="q" type="search" placeholder="Поиск рамок">
+  <div class="chips" id="chips"></div>
+  <div class="grid" id="grid"></div>
+  <div id="subs"></div>
+  <p class="note">Рамки нарисованы авторами LottieFiles (лицензия Lottie Simple License): Revel Move, ZINCHUK ANATOLII, anh Trương, DADEVAL.</p>
+</div>
+<div class="sheet" id="sheet"><div class="sh" id="sh"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const CAT = {all:'Все', free:'Free', premium:'Premium', neon:'Neon', royal:'Royal', gaming:'Gaming', anime:'Anime', nature:'Nature', exclusive:'Exclusive', mine:'Мои рамки'};
+let S = null, cat = 'all', q = '';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ins = (share) => ((1 - (share || 0.8)) / 2 * 100).toFixed(1) + '%';
+const fmt = (n) => Number(n).toLocaleString('ru-RU', {maximumFractionDigits: 2});
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
+async function api(path, body, isForm) {
+  const opt = body ? {method: 'POST', body: isForm ? body : JSON.stringify(body), headers: isForm ? {} : {'Content-Type': 'application/json'}} : {};
+  const r = await fetch('/decor/api/' + path, Object.assign({credentials: 'same-origin'}, opt));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Ошибка');
+  return j;
+}
+async function load() { S = await api('state'); render(); }
+function priceLabel(d) {
+  if (d.selected) return '<span class="p own">Надета</span>';
+  if (d.access === 'free') return '<span class="p free">Бесплатно</span>';
+  if (d.access === 'premium') return d.can_wear ? '<span class="p prem">Premium ✓</span>' : '<span class="p prem">Только Premium</span>';
+  if (d.access === 'private') return '<span class="p own">Моя рамка</span>';
+  if (d.owned) return '<span class="p own">Куплена</span>';
+  return d.price_stars > 0 ? `<span class="p">★ ${fmt(d.price_stars)}</span>` : '<span class="p">Нет в продаже</span>';
+}
+function render() {
+  $('bal').textContent = '★ ' + fmt(S.balance) + (S.gram ? ' · ' + fmt(S.gram) + ' GRAM' : '');
+  $('nm').textContent = S.me.name; $('ph').textContent = (S.me.name || 'A')[0];
+  const cur = S.items.find((d) => d.selected);
+  $('heroFr').src = cur ? (cur.anim || cur.static) : ''; $('heroFr').style.opacity = cur ? 1 : 0; $('ph').style.inset = cur ? ins(cur.share) : '12.5%';
+  $('st').textContent = cur ? 'Сейчас: ' + cur.name : 'Без рамки';
+  $('chips').innerHTML = ['all', ...S.categories, 'mine'].map((c) => `<button class="chip${c === cat ? ' on' : ''}" data-c="${c}">${CAT[c] || c}</button>`).join('');
+  const list = S.items.filter((d) => (cat === 'all' || (cat === 'mine' ? (d.owned || d.access === 'free' || (d.access === 'premium' && d.can_wear)) : d.category === cat))
+    && (!q || (d.name + ' ' + d.description).toLowerCase().includes(q)));
+  let html = list.map((d) => `<div class="it${d.selected ? ' sel' : ''}" data-id="${d.id}"><div class="pv"><div class="ph" style="inset:${ins(d.share)}"></div><img loading="lazy" src="${esc(d.static)}" alt=""></div><div class="n">${esc(d.name)}</div>${priceLabel(d)}</div>`).join('');
+  if (cat === 'all' || cat === 'mine') html += `<button class="it add" id="add"><b>＋</b>Добавить свою рамку</button>`;
+  $('grid').innerHTML = html || '<div class="empty">Ничего не найдено</div>';
+  const subs = S.submissions || [];
+  $('subs').innerHTML = subs.length ? '<h4 class="note">Мои заявки</h4>' + subs.map((s) => {
+    const st = {awaiting_payment: ['wait', 'Ожидает оплаты'], paying: ['wait', 'Оплата…'], moderation: ['wait', 'На модерации'], approved: ['ok', 'Одобрено'], rejected: ['no', 'Отклонено']}[s.status] || ['', s.status];
+    return `<div class="sub"><img src="${esc(s.image)}" alt=""><div style="flex:1"><div>${esc(s.name)}</div><span class="tag ${st[0]}">${st[1]}</span>${s.reason ? `<div class="s">Причина: ${esc(s.reason)}</div>` : ''}</div>${s.status === 'awaiting_payment' ? `<button class="chip on" data-pay="${s.id}">Оплатить</button>` : ''}</div>`;
+  }).join('') : '';
+}
+$('chips').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { cat = b.dataset.c; render(); } };
+$('q').oninput = (e) => { q = e.target.value.trim().toLowerCase(); render(); };
+$('grid').onclick = (e) => { if (e.target.closest('#add')) return openUpload(); const it = e.target.closest('[data-id]'); if (it) openItem(it.dataset.id); };
+$('subs').onclick = (e) => { const b = e.target.closest('[data-pay]'); if (b) openPay(S.submissions.find((s) => s.id === b.dataset.pay)); };
+$('sheet').onclick = (e) => { if (e.target === $('sheet')) closeSheet(); };
+function sheet(html) { $('sh').innerHTML = html; $('sheet').classList.add('on'); }
+function closeSheet() { $('sheet').classList.remove('on'); }
+function preview(src, share) { return `<div class="av" style="margin:6px auto 10px"><div class="ph" style="inset:${ins(share)}">${esc((S.me.name || 'A')[0])}</div><img class="fr" src="${esc(src)}" alt=""></div>`; }
+function openItem(id) {
+  const d = S.items.find((x) => x.id === id);
+  let btn = '';
+  if (d.selected) btn = `<button class="btn gray" id="off">Снять рамку</button>`;
+  else if (d.can_wear) btn = `<button class="btn" id="wear">Применить</button>`;
+  else if (d.access === 'paid' && d.price_stars > 0) btn = `<button class="btn" id="buy">Купить за ★ ${fmt(d.price_stars)}</button><p class="note">Купленная рамка остаётся у вас навсегда. Баланс: ★ ${fmt(S.balance)}</p>`;
+  else if (d.access === 'premium') btn = `<p class="warn">Эта рамка доступна только при активной подписке ArcherGram Premium. Если подписка закончится, рамка снимется и вернётся после продления.</p>`;
+  else btn = `<p class="note">${esc(d.reason || 'Рамка пока не продаётся')}</p>`;
+  sheet(`${preview(d.anim || d.static, d.share)}<h3>${esc(d.name)}</h3><p>${esc(d.description)}</p>${btn}${d.author ? `<p class="note">Автор: ${esc(d.author)}${d.license ? ' · ' + esc(d.license) : ''}${d.source_url ? ` · <a href="${esc(d.source_url)}" target="_blank" rel="noopener">источник</a>` : ''}</p>` : ''}`);
+  const act = async (path, body, okText) => { try { S = await api(path, body); render(); closeSheet(); toast(okText); } catch (e) { toast(e.message); } };
+  $('wear') && ($('wear').onclick = () => act('apply', {id: d.id}, 'Рамка надета — её видят все'));
+  $('off') && ($('off').onclick = () => act('apply', {id: '0'}, 'Рамка снята'));
+  $('buy') && ($('buy').onclick = async (e) => { e.target.disabled = true; await act('buy', {id: d.id}, 'Куплено! Теперь можно применить'); });
+}
+function openUpload() {
+  const L = S.limits;
+  sheet(`<h3>Своя рамка</h3>
+    <p><b>Как подготовить рамку</b></p>
+    <ul><li>Квадрат 1:1, рекомендуем ${L.recommended}×${L.recommended} (допускается ${L.min}–${L.max} px).</li><li>PNG с прозрачностью (RGBA), до ${L.max_bytes / 1048576} МБ. Анимация (GIF/APNG/анимированный WebP) пока не поддерживается приложением.</li>
+    <li>Аватар занимает центр — круг ${Math.round(L.avatar_share * 100)}% ширины. Эта область должна быть прозрачной, украшения — по краям, не закрывая лицо.</li><li>Без чужих логотипов и материалов, на которые у вас нет прав.</li></ul>
+    <a class="btn gray" style="text-align:center;text-decoration:none" href="/decor/template.png" download>Скачать шаблон 512×512</a>
+    <p class="warn">Отправка на модерацию стоит ${fmt(S.upload_rub)} ₽ (или эквивалент в звёздах / GRAM). Оплата — за проверку, а не гарантия одобрения. ${esc(S.refund)}</p>
+    <input type="text" id="fn" class="search" maxlength="40" placeholder="Название рамки" style="margin-top:8px">
+    <label class="btn gray" style="text-align:center">Выбрать файл<input type="file" id="ff" accept="image/png,image/webp" hidden></label>
+    <div id="pv"></div><label class="note" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pub"> Разрешить выставить в общий магазин (у меня есть права на это изображение)</label>
+    <button class="btn" id="send" disabled>Продолжить к оплате</button>`);
+  let file = null;
+  $('ff').onchange = (e) => {
+    file = e.target.files[0]; if (!file) return;
+    if (file.size > L.max_bytes) { toast('Файл больше 2 МБ'); file = null; return; }
+    const url = URL.createObjectURL(file);
+    $('pv').innerHTML = preview(url, L.avatar_share) + '<p class="note" style="text-align:center">Так рамка будет выглядеть на вашем аватаре. Проверьте, что лицо не закрыто.</p>';
+    $('send').disabled = false;
+  };
+  $('send').onclick = async (e) => {
+    e.target.disabled = true;
+    const fd = new FormData(); fd.append('file', file); fd.append('name', $('fn').value); if ($('pub').checked) fd.append('publish', '1');
+    try { const r = await api('upload', fd, true); S.submissions = [r.submission, ...(S.submissions || [])]; render(); openPay(r.submission, r.quotes); }
+    catch (err) { e.target.disabled = false; toast(err.message); }
+  };
+}
+async function openPay(sub, quotes) {
+  sheet(`<h3>Оплата модерации</h3>${preview(sub.image, S.limits.avatar_share)}<p>«${esc(sub.name)}» — ${fmt(S.upload_rub)} ₽. ${esc(S.refund)}</p><div id="pays">Загрузка курсов…</div>
+    <button class="btn" id="go" disabled>Оплатить</button><button class="btn gray" id="cancel">Удалить заявку</button>`);
+  if (!quotes) { try { quotes = (await api('quotes')).quotes; } catch (e) { quotes = []; } }
+  let method = null;
+  const time = (t) => new Date(t * 1000).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+  $('pays').innerHTML = quotes.map((qq) => `<div class="pay${qq.enabled ? '' : ' off'}" data-m="${qq.method}"><div><b>${qq.currency === 'RUB' ? fmt(qq.amount) + ' ₽ · СБП' : qq.currency === 'STARS' ? '★ ' + fmt(qq.amount) + ' · звёзды' : fmt(qq.amount) + ' GRAM'}</b>
+    <small>${qq.enabled ? esc(qq.rate) + ' · расчёт ' + time(qq.computed) : esc(qq.note || 'Недоступно')}</small>${qq.note && qq.enabled ? `<small>${esc(qq.note)}</small>` : ''}</div></div>`).join('');
+  $('pays').onclick = (e) => { const p = e.target.closest('.pay'); if (!p || p.classList.contains('off')) return; document.querySelectorAll('.pay').forEach((x) => x.classList.toggle('on', x === p)); method = p.dataset.m; $('go').disabled = false; };
+  $('go').onclick = async (e) => {
+    e.target.disabled = true;
+    try {
+      const r = await api('pay', {id: sub.id, method});
+      if (r.url) { location.href = r.url; return; }
+      S = r.state; render(); closeSheet(); toast('Оплачено. Рамка отправлена на модерацию — результат придёт сообщением.');
+    } catch (err) { e.target.disabled = false; toast(err.message); }
+  };
+  $('cancel').onclick = async () => { try { S = await api('cancel', {id: sub.id}); render(); closeSheet(); } catch (e) { toast(e.message); } };
+}
+const qs = new URLSearchParams(location.search);
+load().then(() => { if (qs.get('paid')) toast('Платёж получен — рамка уйдёт на модерацию после подтверждения банка'); if (qs.get('failed')) toast('Оплата не прошла, деньги не списаны'); }).catch((e) => { document.body.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+</script>
+</body>
+</html>

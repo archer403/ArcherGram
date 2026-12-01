@@ -67,6 +67,8 @@ func New(ctx *svc.ServiceContext) *Service {
 	s.startMarketBot()
 	go s.startUsernameMarket()
 	go s.storiesInit()
+	go s.decorInit()
+	go s.grantCollectionLoop()
 	go s.channelsInit()
 	archermail.Init(s.db())
 	archerpw.Init(s.db())
@@ -704,6 +706,8 @@ func (s *Service) buildSavedGifts(ctx context.Context, viewer, owner int64, rows
 		if r.MsgId > 0 {
 			sg.MsgId = wrapperspb.Int32(r.MsgId)
 		}
+		// a gift without a message (granted or upgraded from the catalogue) is referred to by its saved id: pinning needs it
+		sg.SavedId = wrapperspb.Int64(r.Id)
 		if r.NameHidden == 0 || md.UserId == owner {
 			sg.FromId = mtproto.MakePeerUser(r.FromId)
 			userIds = append(userIds, r.FromId)

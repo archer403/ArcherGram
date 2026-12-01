@@ -94,6 +94,13 @@ html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 Roboto,
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--div)}
 .st{background:var(--sec);padding:16px}
 .st b{font-size:24px;font-weight:500;display:block}.st span{color:var(--sub);font-size:14px}
+.dcin{width:100%;border:0;border-radius:8px;padding:10px 12px;background:var(--input);color:var(--text);font:inherit}
+.dcl{display:grid;gap:4px;color:var(--sub);font-size:13px}
+.dcrow{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--div)}
+.dcrow img{width:64px;height:64px;flex:none;border-radius:50%;background:radial-gradient(circle,#555 0 39%,transparent 40%)}
+.dcrow .tx{flex:1;min-width:0}.dcrow .s{color:var(--sub);font-size:13px}
+.dcb{border:0;border-radius:8px;padding:7px 10px;background:var(--chip);color:var(--text);font:inherit;font-size:13px;cursor:pointer;margin:2px}
+.dcb.ok{background:#2f7d4a;color:#fff}.dcb.no{background:#8c2f2f;color:#fff}
 .empty{color:var(--sub);text-align:center;padding:48px 16px}
 .toast{position:fixed;left:12px;right:12px;bottom:16px;max-width:560px;margin:0 auto;background:#333;color:#fff;border-radius:8px;padding:14px 16px;font-size:15px;z-index:60;transform:translateY(150%);transition:transform .2s}
 .toast.on{transform:none}
@@ -109,6 +116,7 @@ html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 Roboto,
   <div class="tab on" data-p="users">Пользователи</div>
   <div class="tab" data-p="notify">Уведомления</div>
   <div class="tab" data-p="appeals">Жалобы <span id="apCnt"></span></div>
+  <div class="tab" data-p="decor">Украшения <span id="dcCnt"></span></div>
   <div class="tab" data-p="stats">Статистика</div>
 </div>
 
@@ -138,6 +146,37 @@ html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 Roboto,
 <div class="page" id="p-appeals">
   <div class="hdr">Обжалования блокировок</div>
   <div id="appeals"><div class="empty">Загрузка…</div></div>
+</div>
+
+<div class="page" id="p-decor">
+  <div class="hdr">Заявки на модерацию</div><div id="dcSubs" class="sec"><div class="empty">Загрузка…</div></div>
+  <div class="hdr">Рамки каталога</div><div id="dcItems" class="sec"></div>
+  <div class="hdr">Добавить готовую рамку</div>
+  <div class="sec" style="padding:12px 16px">
+    <form id="dcAdd" style="display:grid;gap:8px">
+      <input name="name" placeholder="Название" required class="dcin"><input name="slug" placeholder="slug (латиница, например neon-ring)" class="dcin">
+      <input name="description" placeholder="Описание" class="dcin">
+      <select name="category" class="dcin" id="dcCat"></select>
+      <select name="access" class="dcin"><option value="free">Бесплатная</option><option value="paid">Покупка за звёзды</option><option value="premium">Только Premium</option></select>
+      <input name="price_stars" type="number" min="0" placeholder="Цена в звёздах" class="dcin">
+      <input name="author" placeholder="Автор" class="dcin"><input name="license" placeholder="Лицензия (обязательно проверьте право коммерческого использования)" class="dcin" required>
+      <input name="source_url" placeholder="Ссылка на источник" class="dcin">
+      <input name="share" type="number" step="0.01" min="0.4" max="0.9" value="0.8" placeholder="Доля аватара в рамке (0.8 = шаблон)" class="dcin">
+      <label class="dcl">PNG 512×512 с прозрачным центром<input type="file" name="static" accept="image/png,image/webp" required></label>
+      <label class="dcl">Анимация для превью (анимированный WebP, необязательно)<input type="file" name="anim" accept="image/webp,image/gif"></label>
+      <button class="btn" type="submit">Добавить</button>
+    </form>
+  </div>
+  <div class="hdr">Своя рамка: цена и оплата</div>
+  <div class="sec" style="padding:12px 16px;display:grid;gap:8px">
+    <label class="dcl">Стоимость отправки на модерацию, ₽<input id="dcRub" type="number" min="1" class="dcin"></label>
+    <label class="dcl">Способы оплаты<span><label><input type="checkbox" value="rub" class="dcm"> Рубли (Platega, СБП)</label> <label><input type="checkbox" value="stars" class="dcm"> Звёзды</label> <label><input type="checkbox" value="gram" class="dcm"> GRAM (TON)</label></span></label>
+    <label class="dcl">Правило возврата (видно до оплаты)<textarea id="dcRefund" class="dcin" rows="2"></textarea></label>
+    <div id="dcQuotes" class="dcl"></div>
+    <button class="btn" id="dcSave">Сохранить</button>
+  </div>
+  <div class="hdr">Продажи и выдачи</div><div id="dcSales" class="sec"></div>
+  <div class="hdr">Журнал действий</div><div id="dcLog" class="sec"></div>
 </div>
 
 <div class="page" id="p-stats">
@@ -204,6 +243,58 @@ function dialog({title, text, body = '', ok = 'OK', danger = false, onOk}) {
 }
 $('#dlgBg').addEventListener('click', e => { if (e.target.id === 'dlgBg') $('#dlgBg').classList.remove('on'); });
 
+
+/* ---------- avatar decorations ---------- */
+let DC = null;
+const DCACC = {free: 'Бесплатно', paid: 'Покупка', premium: 'Premium', private: 'Личная'};
+const DCST = {awaiting_payment: 'Ждёт оплаты', paying: 'Оплата…', moderation: 'На модерации', approved: 'Одобрена', rejected: 'Отклонена'};
+async function loadDecor() {
+  try { DC = await api('decor'); } catch (e) { $('#dcSubs').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const when = t => t ? new Date(t * 1000).toLocaleString('ru-RU') : '';
+  const subs = DC.submissions;
+  $('#dcCnt').textContent = subs.filter(x => x.sub.status === 'moderation').length ? `(${subs.filter(x => x.sub.status === 'moderation').length})` : '';
+  $('#dcSubs').innerHTML = subs.length ? subs.map(x => `<div class="dcrow"><a href="${esc(x.image)}" target="_blank"><img src="${esc(x.image)}" alt=""></a><div class="tx"><b>${esc(x.sub.name)}</b>
+    <div class="s">${esc(x.author)}${x.username ? ' @' + esc(x.username) : ''} · ID ${x.sub.user_id} · ${when(x.sub.created)}</div>
+    <div class="s">${DCST[x.sub.status] || x.sub.status}${x.sub.pay_currency ? ' · оплачено ' + x.sub.pay_amount + ' ' + x.sub.pay_currency : ''}${x.sub.publish_req ? ' · просит публикацию' : ''}${x.sub.reason ? ' · причина: ' + esc(x.sub.reason) : ''}</div></div>
+    <div>${x.sub.status === 'moderation' ? `<button class="dcb ok" data-ap="${x.sub.id}">Одобрить</button><button class="dcb" data-apub="${x.sub.id}">Одобрить в магазин</button><button class="dcb no" data-rj="${x.sub.id}">Отклонить</button>` : ''}<button class="dcb" data-rm="${x.sub.id}">Удалить</button></div></div>`).join('') : '<div class="empty">Заявок нет</div>';
+  $('#dcItems').innerHTML = DC.items.map(x => { const d = x.decor; return `<div class="dcrow"><img src="${esc(x.static)}" alt=""><div class="tx"><b>${esc(d.name)}</b>
+    <div class="s">${DCACC[d.access]} · ${esc(d.category)}${d.access === 'paid' ? ' · ★ ' + fmt(d.price_stars) : ''} · владельцев: ${x.owners}${d.published ? '' : ' · скрыта'}</div><div class="s">${esc(d.author)} · ${esc(d.license)}</div></div>
+    <div><button class="dcb" data-ed="${d.id}">Изменить</button><button class="dcb" data-gr="${d.id}">Выдать</button><button class="dcb no" data-del="${d.id}">Удалить</button></div></div>`; }).join('') || '<div class="empty">Рамок нет</div>';
+  $('#dcCat').innerHTML = DC.categories.map(c => `<option>${c}</option>`).join('');
+  $('#dcRub').value = DC.settings.upload_rub; $('#dcRefund').value = DC.settings.refund;
+  document.querySelectorAll('.dcm').forEach(c => c.checked = DC.settings.methods.split(',').includes(c.value));
+  $('#dcQuotes').innerHTML = 'Сейчас пользователь увидит: ' + DC.quotes.map(q => q.enabled ? `${q.amount} ${q.currency} (${esc(q.rate)})` : `${q.currency}: недоступно`).join(' · ');
+  $('#dcSales').innerHTML = DC.sales.length ? DC.sales.map(x => `<div class="dcrow"><div class="tx">ID ${x.user_id} — рамка ${x.decor_id} · ${x.source === 'buy' ? 'покупка ★ ' + fmt(x.price) : x.source === 'grant' ? 'выдана' : 'своя'} <span class="s">${when(x.created)}</span></div></div>`).join('') : '<div class="empty">Пока пусто</div>';
+  $('#dcLog').innerHTML = DC.log.length ? DC.log.map(x => `<div class="dcrow"><div class="tx">${esc(x.action)} ${esc(x.target)} <span class="s">${esc(x.details)} · админ ${x.admin_id} · ${when(x.created)}</span></div></div>`).join('') : '<div class="empty">Пока пусто</div>';
+}
+$('#p-decor').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || !b.dataset) return;
+  const run = async (path, body, okText) => { try { await api(path, body); toast(okText); loadDecor(); } catch (er) { toast(er.message); } };
+  if (b.dataset.ap) run('decor/approve', {id: b.dataset.ap}, 'Одобрено — автор получил уведомление');
+  if (b.dataset.apub) run('decor/approve', {id: b.dataset.apub, publish: true}, 'Одобрено. Задайте цену и опубликуйте рамку в списке ниже');
+  if (b.dataset.rj) dialog({title: 'Отклонить рамку', body: '<textarea id="dcReason" class="dcin" rows="3" placeholder="Причина (увидит автор)"></textarea>', ok: 'Отклонить', danger: true,
+    onOk: async () => { const r = $('#dcReason').value.trim(); if (!r) { toast('Укажите причину'); return false; } await run('decor/reject', {id: b.dataset.rj, reason: r}, 'Отклонено'); }});
+  if (b.dataset.rm) dialog({title: 'Удалить заявку и файл?', text: 'Файл будет удалён с сервера.', ok: 'Удалить', danger: true, onOk: () => run('decor/remove', {id: b.dataset.rm}, 'Удалено')});
+  if (b.dataset.del) dialog({title: 'Удалить рамку из каталога?', text: 'У тех, кто её носит, она снимется.', ok: 'Удалить', danger: true, onOk: () => run('decor/delete', {id: b.dataset.del}, 'Удалено')});
+  if (b.dataset.gr) dialog({title: 'Выдать рамку', body: '<input id="dcUid" class="dcin" placeholder="ID пользователя" inputmode="numeric">', ok: 'Выдать', onOk: () => run('decor/grant', {id: b.dataset.gr, user_id: $('#dcUid').value.trim()}, 'Выдано')});
+  if (b.dataset.ed) { const d = DC.items.find(x => x.decor.id === b.dataset.ed).decor;
+    dialog({title: 'Рамка', body: `<div style="display:grid;gap:8px"><input id="eN" class="dcin" value="${esc(d.name)}"><input id="eD" class="dcin" value="${esc(d.description)}">
+      <select id="eC" class="dcin">${DC.categories.map(c => `<option${c === d.category ? ' selected' : ''}>${c}</option>`).join('')}</select>
+      <select id="eA" class="dcin">${Object.keys(DCACC).map(a => `<option value="${a}"${a === d.access ? ' selected' : ''}>${DCACC[a]}</option>`).join('')}</select>
+      <input id="eP" class="dcin" type="number" min="0" value="${d.price_stars}" placeholder="Цена ★"><input id="eS" class="dcin" type="number" value="${d.sort}" placeholder="Порядок">
+      <label class="dcl"><span><input type="checkbox" id="ePub"${d.published ? ' checked' : ''}> Показывать в каталоге</span></label></div>`, ok: 'Сохранить',
+      onOk: () => run('decor/save', {id: d.id, name: $('#eN').value, description: $('#eD').value, category: $('#eC').value, access: $('#eA').value, price_stars: +$('#eP').value, sort: +$('#eS').value, published: $('#ePub').checked}, 'Сохранено')});
+  }
+  if (b.id === 'dcSave') run('decor/settings', {upload_rub: +$('#dcRub').value, methods: [...document.querySelectorAll('.dcm:checked')].map(c => c.value).join(','), refund: $('#dcRefund').value}, 'Сохранено');
+});
+$('#dcAdd').addEventListener('submit', async e => {
+  e.preventDefault();
+  const r = await fetch('/api/decor/upload', {method: 'POST', body: new FormData(e.target)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || 'Ошибка'); return; }
+  toast('Рамка добавлена'); e.target.reset(); loadDecor();
+});
+
 /* ---------- tabs ---------- */
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
@@ -211,6 +302,7 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   if (t.dataset.p === 'notify') loadService();
   if (t.dataset.p === 'stats') loadStats();
   if (t.dataset.p === 'appeals') loadAppeals();
+  if (t.dataset.p === 'decor') loadDecor();
 });
 
 /* ---------- users ---------- */
