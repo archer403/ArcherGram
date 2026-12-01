@@ -176,6 +176,19 @@ func archerStoriesMax(m *ImmutableUser) *RecentStory {
 	return m.StoriesMaxId_FLAGRECENTSTORY()
 }
 
+// ArcherPaidStars - set by archerpaid: the price of a message to a user in Stars (0 = free). The apps then ask
+// users.getRequirementsToContact, which says whether the viewer has to pay (contacts write for free).
+var ArcherPaidStars func(userId int64) int64
+
+func archerPaidStars(userId int64) *wrapperspb.Int64Value {
+	if ArcherPaidStars != nil {
+		if v := ArcherPaidStars(userId); v > 0 {
+			return wrapperspb.Int64(v)
+		}
+	}
+	return nil
+}
+
 func archerBadgeIcon(userId int64) *wrapperspb.Int64Value {
 	if ArcherBadgeIcon != nil {
 		if v := ArcherBadgeIcon(userId); v != 0 {
@@ -370,6 +383,7 @@ func (m *ImmutableUser) ToUnsafeUser(selfUser *ImmutableUser) *User {
 		LangCode:                     nil,
 		EmojiStatus:                  m.EmojiStatus(),
 		BotVerificationIcon:          archerBadgeIcon(m.Id()),
+		SendPaidMessagesStars: archerPaidStars(m.Id()),
 		Usernames:                    nil,
 		StoriesMaxId_FLAGINT32:       nil,
 		StoriesMaxId_FLAGRECENTSTORY: archerStoriesMax(m),
@@ -486,6 +500,7 @@ func (m *ImmutableUser) ToSelfUser() *User {
 		LangCode:                     nil,
 		EmojiStatus:                  m.EmojiStatus(),
 		BotVerificationIcon:          archerBadgeIcon(m.Id()),
+		SendPaidMessagesStars: archerPaidStars(m.Id()),
 		Usernames:                    nil,
 		StoriesMaxId_FLAGINT32:       m.StoriesMaxId(),
 		StoriesMaxId_FLAGRECENTSTORY: archerStoriesMax(m),
@@ -615,6 +630,7 @@ func (m *ImmutableUser) ToUser(selfUserId int64) *User {
 		LangCode:                     nil,
 		EmojiStatus:                  m.EmojiStatus(),
 		BotVerificationIcon:          archerBadgeIcon(m.Id()),
+		SendPaidMessagesStars: archerPaidStars(m.Id()),
 		Usernames:                    nil,
 		StoriesMaxId_FLAGINT32:       nil,
 		StoriesMaxId_FLAGRECENTSTORY: archerStoriesMax(m),

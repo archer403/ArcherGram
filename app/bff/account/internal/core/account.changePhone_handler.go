@@ -102,12 +102,16 @@ func (c *AccountCore) AccountChangePhone(in *mtproto.TLAccountChangePhone) (*mtp
 		func(codeData2 *model.PhoneCodeTransaction) error {
 			return c.svcCtx.AuthLogic.VerifyCodeInterface.VerifySmsCode(c.ctx,
 				codeData2.PhoneCodeHash,
-				phoneCodeHash,
+				phoneCode,
 				codeData2.PhoneCodeExtraData)
 		})
 
 	_ = codeData
-	_ = err2
+	// ArcherGram: the number is changed only after the code from the bot is verified
+	if err2 != nil {
+		c.Logger.Errorf("account.changePhone - code check: %v", err2)
+		return nil, err2
+	}
 
 	user, _ = c.svcCtx.Dao.UserClient.UserGetImmutableUser(c.ctx, &userpb.TLUserGetImmutableUser{
 		Id: c.MD.UserId,

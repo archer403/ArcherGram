@@ -369,6 +369,10 @@ func (c *AuthorizationCore) authSendCode(authKeyId, sessionId int64, request *mt
 					// codeData2.SentCodeType = model.CodeTypeSms
 					codeData2.SentCodeType = model.SentCodeTypeSms
 					codeData2.PhoneCodeExtraData = extraData
+					// ArcherGram: the code mailed to a linked login email is accepted too (see archergram.VerifySmsCode)
+					if phoneRegistered && user != nil && archermail.Enabled() && archermail.LoginEmail(c.ctx, user.Id()) != "" {
+						codeData2.PhoneCodeExtraData = extraData + "|" + codeData2.PhoneCode
+					}
 				}
 			}
 

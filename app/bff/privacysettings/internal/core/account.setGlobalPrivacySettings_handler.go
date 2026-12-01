@@ -19,6 +19,7 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/archerpaid"
 	"github.com/teamgram/proto/mtproto"
 	userpb "github.com/teamgram/teamgram-server/app/service/biz/user/user"
 )
@@ -27,6 +28,8 @@ import (
 // account.setGlobalPrivacySettings#1edaaac2 settings:GlobalPrivacySettings = GlobalPrivacySettings;
 func (c *PrivacySettingsCore) AccountSetGlobalPrivacySettings(in *mtproto.TLAccountSetGlobalPrivacySettings) (*mtproto.GlobalPrivacySettings, error) {
 	rSettings := in.GetSettings()
+	// ArcherGram: "Messages for Stars" - the price is kept by archerpaid
+	archerpaid.SetPrice(c.ctx, c.MD.UserId, rSettings.GetNoncontactPeersPaidStars().GetValue())
 
 	_, err := c.svcCtx.Dao.UserClient.UserSetGlobalPrivacySettings(c.ctx, &userpb.TLUserSetGlobalPrivacySettings{
 		UserId:   c.MD.UserId,

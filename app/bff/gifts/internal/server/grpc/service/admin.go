@@ -95,6 +95,8 @@ func (s *Service) startAdmin() {
 	mux.HandleFunc("/card/media/", s.cardMedia)
 	mux.HandleFunc("/card/", s.cardPublic)
 	mux.HandleFunc("/botfather/", s.botFatherApp)
+	mux.HandleFunc("/gram/topup", s.gramPage)
+	mux.HandleFunc("/gram/api/", s.gramAPI)
 	mux.HandleFunc("/decor/edit", s.decorEdit)
 	mux.HandleFunc("/decor/api/", s.decorAPI)
 	mux.HandleFunc("/decor/u", s.decorUsers)

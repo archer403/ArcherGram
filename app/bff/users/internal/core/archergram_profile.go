@@ -3,6 +3,7 @@ package core
 // ArcherGram profile extras: the Stars rating (level) and the verification badge given in the admin panel.
 
 import (
+	"github.com/teamgram/teamgram-server/app/archerpaid"
 	"github.com/teamgram/proto/mtproto"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 )
@@ -66,4 +67,12 @@ func (c *UsersCore) archerBadge(userId int64) *mtproto.BotVerification {
 		BotId: 777000, Icon: b.Icon, Description_STRING: b.Text,
 		Description_TEXTWITHENTITIES: mtproto.MakeTLTextWithEntities(&mtproto.TextWithEntities{Text: b.Text, Entities: []*mtproto.MessageEntity{}}).To_TextWithEntities(),
 	}).To_BotVerification()
+}
+
+// archerPaid - the Stars the viewer must pay for a message to peer (nil: free for him, e.g. a contact)
+func (c *UsersCore) archerPaid(peerId int64) *wrapperspb.Int64Value {
+	if v := archerpaid.Required(c.ctx, c.MD.UserId, peerId); v > 0 {
+		return wrapperspb.Int64(v)
+	}
+	return nil
 }

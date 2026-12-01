@@ -45,6 +45,10 @@ func (c *MessagesCore) MessagesSendMessage(in *mtproto.TLMessagesSendMessage) (*
 		return nil, err
 	}
 
+	if err := c.archerPaidCheck(peer, in.GetAllowPaidStars().GetValue()); err != nil {
+		return nil, err
+	}
+
 	if peer.IsUser() && peer.IsSelfUser(c.MD.UserId) {
 		peer.PeerType = mtproto.PEER_USER
 	}

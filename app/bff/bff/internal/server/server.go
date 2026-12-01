@@ -339,6 +339,7 @@ func (s *Server) Initialize() error {
 					AuthsessionClient: c.AuthSessionClient,
 					ChatClient:        c.BizServiceClient,
 					SyncClient:        c.SyncClient,
+					Code:              c.Code, // ArcherGram: change-number codes go through the bot as well
 				},
 				nil,
 				nil))

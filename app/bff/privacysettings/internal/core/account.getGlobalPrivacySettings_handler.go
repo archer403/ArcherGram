@@ -19,6 +19,8 @@
 package core
 
 import (
+	"github.com/teamgram/teamgram-server/app/archerpaid"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 	"github.com/teamgram/proto/mtproto"
 	userpb "github.com/teamgram/teamgram-server/app/service/biz/user/user"
 )
@@ -35,5 +37,8 @@ func (c *PrivacySettingsCore) AccountGetGlobalPrivacySettings(in *mtproto.TLAcco
 		return nil, err
 	}
 
+	if v := archerpaid.Price(c.MD.UserId); v > 0 && globalPrivacySettings != nil {
+		globalPrivacySettings.NoncontactPeersPaidStars = wrapperspb.Int64(v)
+	}
 	return globalPrivacySettings, nil
 }

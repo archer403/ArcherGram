@@ -95,9 +95,18 @@ func (m *archerGramVerifyCode) SendSmsVerifyCode(ctx context.Context, phoneNumbe
 // VerifySmsCode checks the code typed by the user against the ArcherGram API.
 // extraData is the phone number saved by SendSmsVerifyCode.
 func (m *archerGramVerifyCode) VerifySmsCode(ctx context.Context, codeHash, code, extraData string) error {
-	phone := digits(extraData)
+	// extraData is "<phone>" or "<phone>|<email code>": a user with a login email gets Teamgram's own code by mail,
+	// and that code is as good as the bot's one
+	rawPhone, emailCode := extraData, ""
+	if i := strings.IndexByte(extraData, '|'); i >= 0 {
+		rawPhone, emailCode = extraData[:i], extraData[i+1:]
+	}
+	phone := digits(rawPhone)
 	if phone == "" {
 		return mtproto.ErrPhoneCodeInvalid
+	}
+	if emailCode != "" && strings.TrimSpace(code) == emailCode {
+		return nil
 	}
 	status, body, err := m.post(ctx, m.verifyURL, map[string]string{"phone": "+" + phone, "code": code})
 	if err != nil {

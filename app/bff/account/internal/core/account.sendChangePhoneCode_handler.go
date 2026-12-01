@@ -150,10 +150,7 @@ func (c *AccountCore) AccountSendChangePhoneCode(in *mtproto.TLAccountSendChange
 		in.Settings.AllowFlashcall,
 		in.Settings.CurrentNumber,
 		func(codeData2 *model.PhoneCodeTransaction) error {
-			if codeData2.State == model.CodeStateSent {
-				c.Logger.Infof("codeSent")
-				return nil
-			}
+			// ArcherGram: a new code is requested every time (the old one stays in the cache otherwise)
 
 			c.Logger.Infof("send code by sms")
 			extraData, err2 := c.svcCtx.AuthLogic.VerifyCodeInterface.SendSmsVerifyCode(

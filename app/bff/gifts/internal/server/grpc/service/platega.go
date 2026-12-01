@@ -247,6 +247,10 @@ func (s *Service) plategaCredit(ctx context.Context, t *plategaTx) {
 	if n, _ := res.RowsAffected(); n != 1 {
 		return // already credited
 	}
+	if t.Purpose == "gram" {
+		s.gramPaid(ctx, t) // GRAM top-up in rubles
+		return
+	}
 	if t.Purpose == "decor" {
 		s.decorPaidRub(ctx, t.Ref, t.Id) // the moderation fee of an own avatar frame
 		return
@@ -425,8 +429,8 @@ func (s *Service) plategaCreateFor(ctx context.Context, uid int64, purpose strin
 		"paymentMethod":  plategaSBP,
 		"paymentDetails": map[string]interface{}{"amount": amount, "currency": "RUB"},
 		"description":    description,
-		"return":         adminBaseURL + "/decor/edit?paid=1",
-		"failedUrl":      adminBaseURL + "/decor/edit?failed=1",
+		"return":         adminBaseURL + plategaReturnPath(purpose) + "?paid=1",
+		"failedUrl":      adminBaseURL + plategaReturnPath(purpose) + "?failed=1",
 		"payload":        fmt.Sprintf("ag:%s:%d", purpose, ref),
 		"metadata": map[string]interface{}{"userId": strconv.FormatInt(uid, 10), "userName": u.First, "user_email": fmt.Sprintf("%d@archergram.com", uid)},
 	}
@@ -443,4 +447,12 @@ func (s *Service) plategaCreateFor(ctx context.Context, uid int64, purpose strin
 	_, err = s.db().Exec(ctx, "insert into archer_platega_tx(id, user_id, stars, amount, method, redirect, form_id, created, updated, purpose, ref) values (?, ?, 0, ?, ?, ?, 0, ?, ?, ?, ?)",
 		id, uid, amount, plategaSBP, redirect, now, now, purpose, ref)
 	return id, redirect, err
+}
+
+// plategaReturnPath - where the buyer lands after paying: GRAM top-ups return to their own page
+func plategaReturnPath(purpose string) string {
+	if purpose == "gram" {
+		return "/gram/topup"
+	}
+	return "/decor/edit"
 }

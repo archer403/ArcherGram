@@ -17,7 +17,7 @@ import (
 //go:embed langpack_ru.xml
 var langpackRu []byte
 
-const langpackVersion = 6
+const langpackVersion = 7
 
 var (
 	langOnce sync.Once

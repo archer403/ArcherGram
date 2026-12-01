@@ -4,6 +4,7 @@ import (
 	"github.com/teamgram/teamgram-server/app/archerpw"
 	"github.com/teamgram/teamgram-server/app/archermail"
 	"github.com/teamgram/teamgram-server/app/archerbadge"
+	"github.com/teamgram/teamgram-server/app/archerpaid"
 	"context"
 	"errors"
 	"fmt"
@@ -73,6 +74,7 @@ func New(ctx *svc.ServiceContext) *Service {
 	archermail.Init(s.db())
 	archerpw.Init(s.db())
 	archerbadge.Start(s.db())
+	archerpaid.Start(s.db())
 	go func() {
 		time.Sleep(20 * time.Second)
 		s.ensureBadges(context.Background())
