@@ -83,3 +83,9 @@ Mysql:
   Active: 16
   Idle: 16
   IdleTimeout: 4h
+
+GiftsMinio:
+  Endpoint: minio:9000
+  AccessKeyID: minio
+  SecretAccessKey: miniostorage
+  Bucket: documents

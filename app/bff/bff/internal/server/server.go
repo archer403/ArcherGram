@@ -19,6 +19,7 @@
 package server
 
 import (
+	"github.com/teamgram/teamgram-server/app/bff/archerplugin"
 	"flag"
 
 	"github.com/teamgram/proto/mtproto"
@@ -76,6 +77,9 @@ func (s *Server) Initialize() error {
 	// ctx := svc.NewServiceContext(c)
 	// s.grpcSrv = grpc.New(ctx, c.RpcServerConf)
 
+	// ArcherGram moderation: banned numbers, frozen accounts
+	archerModeration := archerplugin.New(c.Mysql)
+
 	s.grpcSrv = zrpc.MustNewServer(c.RpcServerConf, func(grpcServer *grpc.Server) {
 		// tos_helper
 		mtproto.RegisterRPCTosServer(
@@ -129,7 +133,7 @@ func (s *Server) Initialize() error {
 					SignInServiceNotification: c.SignInServiceNotification,
 				},
 				nil,
-				nil))
+				archerModeration))
 
 		// gifts_helper (ArcherGram): gifts, Stars balance, gift payments
 		giftsService := gifts_helper.New(gifts_helper.Config{
@@ -137,10 +141,18 @@ func (s *Server) Initialize() error {
 			UserClient:    c.BizServiceClient,
 			MsgClient:     c.MsgClient,
 			Mysql:         c.Mysql,
+			Minio:         c.GiftsMinio,
+			AuthsessionClient: c.AuthSessionClient,
+			SyncClient:        c.SyncClient,
 		})
 		mtproto.RegisterRPCGiftsServer(grpcServer, giftsService)
 		mtproto.RegisterRPCStarsServer(grpcServer, giftsService)
 		mtproto.RegisterRPCPaymentsServer(grpcServer, giftsService)
+		mtproto.RegisterRPCEmojiStatusServer(grpcServer, giftsService)
+		mtproto.RegisterRPCCustomEmojisServer(grpcServer, giftsService)
+		mtproto.RegisterRPCLangpackServer(grpcServer, giftsService)
+		mtproto.RegisterRPCStickersServer(grpcServer, giftsService)
+		mtproto.RegisterRPCAccentColorsServer(grpcServer, giftsService)
 
 		// premium_helper
 		mtproto.RegisterRPCPremiumServer(
@@ -374,6 +386,7 @@ func (s *Server) Initialize() error {
 				RpcServerConf: c.RpcServerConf,
 			}))
 	})
+	s.grpcSrv.AddUnaryInterceptors(archerModeration.FrozenInterceptor())
 
 	// logx.Must(err)
 

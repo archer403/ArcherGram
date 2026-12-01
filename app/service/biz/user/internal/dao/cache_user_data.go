@@ -7,6 +7,7 @@
 package dao
 
 import (
+	"google.golang.org/protobuf/types/known/wrapperspb"
 	"context"
 	"fmt"
 	"sort"
@@ -135,10 +136,12 @@ func makePeerColor(color int32, backgroundEmojiId int64) *mtproto.PeerColor {
 		return nil
 	}
 
-	return mtproto.MakeTLPeerColor(&mtproto.PeerColor{
-		Color:                       mtproto.MakeFlagsInt32(color),
-		BackgroundEmojiId_FLAGINT64: mtproto.MakeFlagsInt64(backgroundEmojiId),
-	}).To_PeerColor()
+	// ArcherGram: the column keeps color index + 1 (0 = not set), so red (index 0) can be stored too
+	pc := &mtproto.PeerColor{BackgroundEmojiId_FLAGINT64: mtproto.MakeFlagsInt64(backgroundEmojiId)}
+	if color > 0 {
+		pc.Color = &wrapperspb.Int32Value{Value: color - 1}
+	}
+	return mtproto.MakeTLPeerColor(pc).To_PeerColor()
 }
 
 func getUsernames(usernames string) []*mtproto.Username {
@@ -203,7 +206,7 @@ func (d *Dao) MakeUserDataByDO(userDO *dataobject.UsersDO) *mtproto.UserData {
 		ContactsVersion:    1,
 		PrivaciesVersion:   1,
 		Premium:            userDO.Premium,
-		EmojiStatus:        makeEmojiStatus(userDO.EmojiStatusDocumentId, userDO.EmojiStatusUntil),
+		EmojiStatus:        d.archerEmojiStatus(userDO),
 		StoriesUnavailable: true,
 		StoriesMaxId:       userDO.StoriesMaxId,
 		Color:              makePeerColor(userDO.Color, userDO.ColorBackgroundEmojiId),
@@ -399,4 +402,38 @@ func (d *Dao) GetUserIdByPhone(ctx context.Context, phone string) (int64, error)
 	}
 
 	return id, nil
+}
+
+// archerEmojiStatus - a worn collectible gift (ArcherGram) or the plain emoji status
+func (d *Dao) archerEmojiStatus(userDO *dataobject.UsersDO) *mtproto.EmojiStatus {
+	if userDO.EmojiStatusDocumentId != 0 && d.archerDB != nil {
+		var c struct {
+			CollectibleId     int64  `db:"collectible_id"`
+			DocumentId        int64  `db:"document_id"`
+			Title             string `db:"title"`
+			Slug              string `db:"slug"`
+			PatternDocumentId int64  `db:"pattern_document_id"`
+			CenterColor       int32  `db:"center_color"`
+			EdgeColor         int32  `db:"edge_color"`
+			PatternColor      int32  `db:"pattern_color"`
+			TextColor         int32  `db:"text_color"`
+			Until             int32  `db:"until"`
+		}
+		err := d.archerDB.QueryRowPartial(context.Background(), &c,
+			"select collectible_id, document_id, title, slug, pattern_document_id, center_color, edge_color, pattern_color, text_color, until from archer_user_collectible where user_id = ? and document_id = ? limit 1",
+			userDO.Id, userDO.EmojiStatusDocumentId)
+		if err == nil {
+			st := &mtproto.EmojiStatus{
+				CollectibleId: c.CollectibleId, DocumentId: c.DocumentId, Title: c.Title, Slug: c.Slug,
+				PatternDocumentId: c.PatternDocumentId, CenterColor: c.CenterColor, EdgeColor: c.EdgeColor,
+				PatternColor: c.PatternColor, TextColor: c.TextColor,
+			}
+			if c.Until > 0 {
+				st.Until_FLAGINT32 = mtproto.MakeFlagsInt32(c.Until)
+				st.Until_INT32 = c.Until
+			}
+			return mtproto.MakeTLEmojiStatusCollectible(st).To_EmojiStatus()
+		}
+	}
+	return makeEmojiStatus(userDO.EmojiStatusDocumentId, userDO.EmojiStatusUntil)
 }

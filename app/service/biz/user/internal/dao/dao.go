@@ -31,6 +31,7 @@ type Dao struct {
 	*Mysql
 	sqlc.CachedConn
 	media_client.MediaClient
+	archerDB *sqlx.DB // ArcherGram: worn collectibles (archer_user_collectible)
 }
 
 // New new a dao and return.
@@ -40,5 +41,6 @@ func New(c config.Config) *Dao {
 		Mysql:       newMysqlDao(db),
 		CachedConn:  sqlc.NewConn(db, c.Cache),
 		MediaClient: media_client.NewMediaClient(rpcx.GetCachedRpcClient(c.MediaClient)),
+		archerDB:    db,
 	}
 }

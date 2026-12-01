@@ -21,6 +21,7 @@ package config
 import (
 	kafka "github.com/teamgram/marmota/pkg/mq"
 	"github.com/teamgram/marmota/pkg/stores/sqlx"
+	gifts_helper "github.com/teamgram/teamgram-server/app/bff/gifts"
 	"github.com/teamgram/teamgram-server/pkg/code/conf"
 	"github.com/zeromicro/go-zero/core/stores/kv"
 	"github.com/zeromicro/go-zero/zrpc"
@@ -39,6 +40,7 @@ type Config struct {
 	DfsClient                 zrpc.RpcClientConf
 	StatusClient              zrpc.RpcClientConf
 	Mysql                     sqlx.Config // ArcherGram gifts / Stars
+	GiftsMinio                gifts_helper.MinioConf `json:",optional"` // GiftChanges animations cache
 	SignInServiceNotification []conf.MessageEntityConfig `json:",optional"`
 	SignInMessage             []conf.MessageEntityConfig `json:",optional"`
 }

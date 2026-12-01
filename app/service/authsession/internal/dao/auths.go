@@ -59,6 +59,8 @@ type BindUser struct {
 type CacheAuthData struct {
 	Client   *authsession.ClientSession `json:"client"`
 	BindUser *BindUser                  `json:"bind_user,omitempty"`
+	// ArcherGram: the key was bound to an account that logged out / was terminated
+	LoggedOut bool `json:"logged_out,omitempty"`
 }
 
 func (c *CacheAuthData) ToAuthState() (state int) {
@@ -73,6 +75,10 @@ func (c *CacheAuthData) ToAuthState() (state int) {
 		state = mtproto.AuthStateWaitInit
 	} else if c.BindUser == nil {
 		state = mtproto.AuthStateUnauthorized
+		if c.LoggedOut {
+			// answered with AUTH_KEY_UNREGISTERED: the app shows the login screen instead of reconnecting forever
+			state = mtproto.AuthStateLogout
+		}
 	} else {
 		// TODO: need session password
 		state = mtproto.AuthStateNormal
@@ -93,7 +99,11 @@ func (c *CacheAuthData) AuthKeyId() int64 {
 }
 
 func (c *CacheAuthData) Layer() int32 {
-	return c.GetClient().GetLayer()
+	if l := c.GetClient().GetLayer(); l > 230 { // ArcherGram: newest schema the server can encode
+		return 230
+	} else {
+		return l
+	}
 }
 
 func (c *CacheAuthData) ApiId() int32 {
@@ -336,7 +346,7 @@ func (d *Dao) SetLayer(ctx context.Context, in *authsession.TLAuthsessionSetLaye
 				ctx,
 				&dataobject.AuthsDO{
 					AuthKeyId:  in.GetAuthKeyId(),
-					Layer:      in.GetLayer(),
+					Layer:      min(in.GetLayer(), 230), // ArcherGram: newest schema the server can encode
 					ClientIp:   in.GetIp(),
 					DateActive: time.Now().Unix(),
 				})
@@ -434,6 +444,14 @@ func (d *Dao) GetCacheAuthData(ctx context.Context, authKeyId int64) (*CacheAuth
 				},
 				func() error {
 					do, _ := d.AuthUsersDAO.Select(ctx, authKeyId)
+					if do == nil {
+						var lo struct {
+							N int64 `db:"n"`
+						}
+						if conn.QueryRowPartial(ctx, &lo, "select count(*) n from auth_users where auth_key_id = ? and deleted = 1", authKeyId) == nil && lo.N > 0 {
+							cacheAuthData.LoggedOut = true
+						}
+					}
 					if do != nil {
 						cacheAuthData.BindUser = &BindUser{
 							UserId:               do.UserId,

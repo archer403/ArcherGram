@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ArcherGram Market</title>
+<meta name="description" content="ArcherGram Market — коллекционные подарки и имена ArcherGram.">
+<meta name="theme-color" content="#1a2026">
+<link rel="icon" href="https://www.archergram.com/favicon.ico">
+<style>
+:root{--bg:#1a2026;--bg2:#212a33;--bg3:#2a3540;--line:#2f3b47;--text:#fff;--text2:#8d9ca9;--blue:#3390ec;--blue2:#2481cc;--green:#53c27c;--red:#e95656;--gold:#f6c05b}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Roboto,"Segoe UI","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wrap{width:min(1080px,100% - 32px);margin:0 auto}
+/* header */
+.hd{position:sticky;top:0;z-index:20;background:rgba(26,32,38,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.hd .wrap{display:flex;align-items:center;height:56px;gap:6px}
+.logo{display:flex;align-items:center;gap:9px;color:#fff;font-weight:700;font-size:15px;letter-spacing:.02em;white-space:nowrap}
+.logo:hover{text-decoration:none}.logo img{width:28px;height:28px}
+.logo small{color:var(--text2);font-weight:500;letter-spacing:0}
+.nav{display:flex;margin:0 auto}
+.nav a{color:var(--text2);padding:0 13px;line-height:56px;font-weight:500}
+.nav a:hover{color:#fff;text-decoration:none}.nav a.on{color:#fff;box-shadow:inset 0 -2px 0 var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 16px;border-radius:8px;border:0;background:var(--blue);color:#fff;font-weight:600;white-space:nowrap}
+.btn:hover{background:var(--blue2);text-decoration:none}.btn.gray{background:var(--bg3);color:#fff}.btn.gray:hover{background:#34424f}
+.btn[disabled]{background:var(--bg3);color:var(--text2);cursor:not-allowed}
+.burger{display:none;width:44px;height:44px;border:0;background:none;color:#fff}
+/* layout */
+main{padding:28px 0 64px;min-height:70vh}
+h1{font-size:28px;font-weight:600;text-align:center;margin:8px 0 6px}
+.lead{color:var(--text2);text-align:center;max-width:620px;margin:0 auto 22px}
+.search{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:0 14px;height:46px;max-width:640px;margin:0 auto 22px}
+.search input{flex:1;background:none;border:0;color:#fff;font:inherit;font-size:15px;outline:none;min-width:0}
+.search svg{width:18px;height:18px;color:var(--text2);flex:none}
+.notice{display:flex;gap:12px;align-items:flex-start;background:rgba(51,144,236,.1);border:1px solid rgba(51,144,236,.3);border-radius:10px;padding:12px 14px;margin:0 0 22px;color:#cfe3fb}
+.notice svg{width:20px;height:20px;flex:none;color:var(--blue);margin-top:1px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
+.chip{padding:6px 12px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);color:var(--text2);font-weight:500}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+select{background:var(--bg2);color:#fff;border:1px solid var(--line);border-radius:8px;height:34px;padding:0 10px;font:inherit}
+.spacer{flex:1}
+/* gifts layout */
+.gl{display:grid;grid-template-columns:240px 1fr;gap:20px;align-items:start}
+.side{background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden;position:sticky;top:72px}
+.side h4{margin:0;padding:12px 14px;font-size:13px;color:var(--text2);font-weight:600;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.side a{display:flex;justify-content:space-between;gap:8px;padding:9px 14px;color:#fff;border-bottom:1px solid rgba(47,59,71,.5)}
+.side a:hover{background:var(--bg3);text-decoration:none}.side a.on{background:rgba(51,144,236,.18)}
+.side a span{color:var(--text2)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden;color:#fff;display:block}
+.card:hover{text-decoration:none;border-color:#45576a}
+.art{position:relative;aspect-ratio:1;overflow:hidden}
+.art .media{position:absolute;inset:14%;}
+.art .media>*{width:100%!important;height:100%!important}
+.art .sym{position:absolute;width:13%;height:13%;opacity:.55}
+.card .meta{padding:9px 10px 11px}
+.card b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .num{color:var(--gold);font-weight:700}
+.card small{display:block;color:var(--text2);font-size:12px;margin-top:2px}
+.badge{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:600;background:var(--bg3);color:var(--text2);vertical-align:2px}
+.badge.green{background:rgba(83,194,124,.18);color:var(--green)}.badge.blue{background:rgba(51,144,236,.18);color:#7bb8f5}
+.empty{text-align:center;color:var(--text2);padding:56px 16px;border:1px dashed var(--line);border-radius:12px}
+.empty b{display:block;color:#fff;font-size:16px;margin-bottom:6px}
+.more{display:flex;justify-content:center;margin-top:18px}
+/* item page */
+.item{display:grid;grid-template-columns:1fr 330px;gap:28px;align-items:start}
+.item h2{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:600;margin:0 0 16px;flex-wrap:wrap}
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--text2);margin-bottom:14px}
+.tbl{width:100%;border-collapse:collapse;background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:18px}
+.tbl th,.tbl td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{width:34%;color:var(--text2);font-weight:500}
+.tbl tr:last-child th,.tbl tr:last-child td{border-bottom:0}
+.tbl thead th{background:var(--bg3);font-size:12px;width:auto}
+.pc{color:var(--text2);font-size:12px;margin-left:6px}
+.big{position:sticky;top:76px;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.buybox{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:18px}
+.buybox .row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.h3{font-size:18px;font-weight:600;margin:22px 0 10px}
+.uname{font-size:32px;font-weight:700;word-break:break-all}
+.uname span{color:var(--text2);font-weight:500}
+/* collections */
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.col{display:flex;gap:12px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px;color:#fff}
+.col:hover{text-decoration:none;border-color:#45576a}
+.col .ic{width:56px;height:56px;flex:none;border-radius:12px;background:var(--bg3);overflow:hidden;position:relative}
+.col .ic>div{position:absolute;inset:4px}
+.col small{display:block;color:var(--text2)}
+/* forms */
+.box{max-width:420px;margin:24px auto;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:24px}
+.box h2{margin:0 0 6px;font-size:20px;text-align:center}
+.box p{color:var(--text2);text-align:center;margin:0 0 16px}
+.field{display:block;width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:#fff;font:inherit;font-size:16px;padding:0 14px;margin:0 0 12px}
+.box .btn{width:100%;min-height:46px}
+.err{color:var(--red);text-align:center;min-height:20px;margin:0 0 8px}
+/* docs */
+.doc{max-width:780px;margin:0 auto}
+.doc h1{text-align:left}.doc .upd{color:var(--text2);margin:0 0 18px}
+.doc h2{font-size:19px;margin:28px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.doc p,.doc li{color:#d6dde4}.doc ul,.doc ol{padding-left:22px}
+.doc .draft{background:rgba(246,192,91,.1);border:1px solid rgba(246,192,91,.35);color:#f3d79b;border-radius:10px;padding:10px 14px}
+/* footer */
+.ft{border-top:1px solid var(--line);padding:22px 0 30px;color:var(--text2);font-size:13px}
+.ft .wrap{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center}
+.ft a{color:var(--text2)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0d1115;border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:50;display:none}
+@media (max-width:900px){.gl,.item{grid-template-columns:1fr}.side,.big{position:static}.item .big{max-width:420px;margin:0 auto;order:-1}}
+@media (max-width:760px){
+ .nav{display:none}.burger{display:inline-grid;place-items:center;margin-left:auto}
+ .hd.open .nav{display:flex;flex-direction:column;position:absolute;top:56px;left:0;right:0;background:var(--bg);border-bottom:1px solid var(--line);margin:0}
+ .hd.open .nav a{line-height:46px;padding:0 18px;box-shadow:none}
+ .hd .login{display:none}.hd.open .login{display:inline-flex;position:absolute;top:calc(56px + 5*46px + 8px);left:16px;right:16px}
+ .hd.open{padding-bottom:62px}
+ .side{display:none}.mobile-col{display:block!important}
+ .grid{grid-template-columns:repeat(2,1fr);gap:10px}
+ h1{font-size:23px}.uname{font-size:26px}
+ .tbl th{width:40%}
+}
+.mobile-col{display:none;margin:0 0 14px;width:100%}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="hd" id="hd"><div class="wrap">
+  <a class="logo" href="/" data-link><img src="https://www.archergram.com/assets/logo-64.png" alt="">ARCHERGRAM <small>Market</small></a>
+  <nav class="nav" id="nav">
+    <a href="/" data-link data-k="gifts">Подарки</a>
+    <a href="/usernames" data-link data-k="usernames">Имена</a>
+    <a href="/collections" data-link data-k="collections">Коллекции</a>
+    <a href="/auctions" data-link data-k="auctions">Аукционы</a>
+    <a href="/my" data-link data-k="my">Мои активы</a>
+  </nav>
+  <a class="btn login" id="login" href="/login" data-link>Войти через ArcherGram</a>
+  <button class="burger" id="burger" aria-label="Меню" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div></header>
+<main><div class="wrap" id="app"></div></main>
+<footer class="ft"><div class="wrap">
+  <a href="/" data-link>Подарки</a><a href="/usernames" data-link>Имена</a><a href="/about" data-link>О маркете</a>
+  <a href="/terms" data-link>Условия</a><a href="/privacy" data-link>Конфиденциальность</a><a href="/cookies" data-link>Cookie</a>
+  <a href="/marketplace-rules" data-link>Правила маркета</a><a href="/digital-gifts" data-link>Цифровые подарки</a><a href="/trading-policy" data-link>Торговля и передача</a>
+  <a href="https://www.archergram.com/">ArcherGram</a><a href="https://web.archergram.com/">Веб-версия</a>
+</div></footer>
+<div class="toast" id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js"></script>
+<script>
+'use strict';
+const app = document.getElementById('app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hex = (n) => '#' + ((n >>> 0) & 0xffffff).toString(16).padStart(6, '0');
+const pct = (p) => p ? (p / 10).toLocaleString('ru-RU', {maximumFractionDigits: 1}) + '%' : '';
+const date = (t) => t ? new Date(t * 1000).toLocaleString('ru-RU', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+const ICON_INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>';
+const ICON_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+const TRADING_NOTE = `<div class="notice">${ICON_INFO}<div>Покупка идёт с вашего баланса <b>Stars</b> или <b>GRAM</b> в ArcherGram — это внутренняя валюта, реальные деньги не списываются. Выставить подарок на продажу можно в приложении ArcherGram: откройте подарок → «Продать».</div></div>`;
+const AUCTION_NOTE = `<div class="notice">${ICON_INFO}<div><b>Аукционы пока недоступны.</b> Они появятся вместе с выпуском коллекционных имён.</div></div>`;
+const price = (g) => g.price_gram ? `${(g.price / 1e9).toLocaleString('ru-RU', {maximumFractionDigits: 2})} GRAM` : `${g.price.toLocaleString('ru-RU')} ★`;
+let me = null, cfg = {trading: false};
+
+async function api(path, opts) {
+  const r = await fetch('/api/' + path, Object.assign({credentials: 'same-origin'}, opts || {}));
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const e = new Error((j && j.message) || 'Ошибка сервера'); e.status = r.status; throw e; }
+  return j;
+}
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 3200); }
+
+// ---------- media (TGS / webm / image) rendered lazily
+const tgsCache = {};
+function mountMedia(el, doc, opts) {
+  if (!doc) return;
+  const io = new IntersectionObserver((ents) => { if (!ents[0].isIntersecting) return; io.disconnect(); loadMedia(el, doc, opts || {}); }, {rootMargin: '200px'});
+  io.observe(el);
+}
+async function loadMedia(el, doc, opts) {
+  try {
+    const r = await fetch('/api/media/' + doc);
+    if (!r.ok) return;
+    const type = r.headers.get('content-type') || '';
+    if (type.includes('tgsticker')) {
+      const data = tgsCache[doc] || (tgsCache[doc] = JSON.parse(pako.ungzip(new Uint8Array(await r.arrayBuffer()), {to: 'string'})));
+      const a = lottie.loadAnimation({container: el, renderer: 'svg', loop: !!opts.loop, autoplay: !!opts.autoplay, animationData: data});
+      if (!opts.autoplay) a.goToAndStop(0, true);
+      if (opts.hover) { const card = el.closest('.card'); if (card) { card.addEventListener('mouseenter', () => a.play()); card.addEventListener('mouseleave', () => a.goToAndStop(0, true)); } }
+    } else if (type.startsWith('video/')) {
+      const v = document.createElement('video'); v.src = URL.createObjectURL(await r.blob()); v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = !!opts.autoplay; el.appendChild(v);
+    } else {
+      const i = document.createElement('img'); i.src = URL.createObjectURL(await r.blob()); i.alt = ''; el.appendChild(i);
+    }
+  } catch (e) {}
+}
+const SYM_POS = [[8,10],[79,9],[4,44],[83,46],[12,80],[76,80],[44,4],[44,85]];
+function artHTML(g, big) {
+  const bg = `radial-gradient(circle at 50% 45%, ${hex(g.colors[0])} 0%, ${hex(g.colors[1])} 78%)`;
+  const syms = g.symbol && g.symbol.doc ? SYM_POS.map((p, i) => `<div class="sym" data-sym="${esc(g.symbol.doc)}" style="left:${p[0]}%;top:${p[1]}%"></div>`).join('') : '';
+  return `<div class="art" style="background:${bg}">${big ? syms : ''}<div class="media" data-doc="${esc(g.model.doc || '')}"></div></div>`;
+}
+function hydrate(root, big) {
+  root.querySelectorAll('.media[data-doc]').forEach((el) => mountMedia(el, el.dataset.doc, big ? {autoplay: true, loop: true} : {hover: true}));
+  root.querySelectorAll('.sym[data-sym]').forEach((el) => mountMedia(el, el.dataset.sym, {}));
+}
+function giftCard(g) {
+  return `<a class="card" href="/gift/${encodeURIComponent(g.slug)}" data-link>${artHTML(g)}<div class="meta"><b>${esc(g.collection)} <span class="num">#${g.num}</span></b><small>${g.owner ? esc(g.owner.username ? '@' + g.owner.username : g.owner.name) : 'Владелец скрыт'}</small><small>${g.status === 'on_sale' ? `<span class="badge green">${price(g)}</span>` : '<span class="badge">Не продаётся</span>'}</small></div></a>`;
+}
+
+// ---------- pages
+const pages = {};
+pages.gifts = async (q) => {
+  const coll = q.get('collection') || '', sort = q.get('sort') || 'new', s = q.get('q') || '', sale = q.get('sale') === '1';
+  app.innerHTML = `<h1>Коллекционные подарки</h1><p class="lead">Уникальные подарки ArcherGram: у каждого свой номер, модель, фон и символ.</p>
+    <form class="search" id="sf">${ICON_SEARCH}<input id="sq" placeholder="Номер подарка, модель или фон" value="${esc(s)}" enterkeyhint="search"></form>${TRADING_NOTE}
+    <div class="gl"><aside class="side" id="side"><h4><span>Коллекции</span></h4><div id="cl">…</div></aside>
+    <section><div class="tabs"><select class="mobile-col" id="mc" aria-label="Коллекция"><option value="">Все коллекции</option></select>
+    <a class="chip ${sale ? '' : 'on'}" href="/?${(() => { const p = new URLSearchParams(q); p.delete('sale'); return p; })()}" data-link>Все</a>
+    <a class="chip ${sale ? 'on' : ''}" href="/?${(() => { const p = new URLSearchParams(q); p.set('sale', '1'); return p; })()}" data-link>На продаже</a>
+    <a class="chip" href="/new" data-link>Новые подарки</a><span class="spacer"></span>
+    <select id="so" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="price">Сначала дешёвые</option><option value="num">По номеру</option><option value="rare">Сначала редкие</option></select></div>
+    <div class="grid" id="grid"></div><div class="more" id="more"></div></section></div>`;
+  document.getElementById('so').value = sort;
+  const go = (k, v) => { const p = new URLSearchParams(q); if (v) p.set(k, v); else p.delete(k); nav('/?' + p.toString()); };
+  document.getElementById('so').onchange = (e) => go('sort', e.target.value === 'new' ? '' : e.target.value);
+  document.getElementById('sf').onsubmit = (e) => { e.preventDefault(); go('q', document.getElementById('sq').value.trim()); };
+  document.getElementById('mc').onchange = (e) => go('collection', e.target.value);
+  api('collections').then((j) => {
+    const all = j.collections.reduce((a, c) => a + c.issued, 0);
+    document.getElementById('cl').innerHTML = `<a href="/" data-link class="${coll ? '' : 'on'}">Все коллекции <span>${all}</span></a>` +
+      j.collections.map((c) => `<a href="/?collection=${c.id}" data-link class="${coll === c.id ? 'on' : ''}">${esc(c.title)} <span>${c.issued}</span></a>`).join('');
+    document.getElementById('mc').innerHTML = '<option value="">Все коллекции</option>' + j.collections.map((c) => `<option value="${c.id}"${coll === c.id ? ' selected' : ''}>${esc(c.title)} (${c.issued})</option>`).join('');
+  }).catch(() => {});
+  let page = 1;
+  const load = async () => {
+    const p = new URLSearchParams({page}); if (coll) p.set('collection', coll); if (s) p.set('q', s); if (sort !== 'new') p.set('sort', sort); if (sale) p.set('sale', '1');
+    const j = await api('gifts?' + p);
+    const grid = document.getElementById('grid'); if (!grid) return;
+    if (page === 1 && !j.gifts.length) { grid.outerHTML = `<div class="empty"><b>Ничего не найдено</b>Попробуйте другой номер или коллекцию.</div>`; return; }
+    const tmp = document.createElement('div'); tmp.innerHTML = j.gifts.map(giftCard).join(''); hydrate(tmp); [...tmp.children].forEach((c) => grid.appendChild(c));
+    const more = document.getElementById('more');
+    more.innerHTML = page * j.page_size < j.total ? '<button class="btn gray" id="mb">Показать ещё</button>' : '';
+    if (more.firstChild) more.firstChild.onclick = () => { page++; more.innerHTML = ''; load(); };
+  };
+  await load();
+};
+
+pages.gift = async (q, slug) => {
+  app.innerHTML = '<div class="empty">Загрузка…</div>';
+  const j = await api('gift/' + encodeURIComponent(slug));
+  const g = j.gift;
+  document.title = `${g.collection} #${g.num} — ArcherGram Market`;
+  const owner = g.owner ? (g.owner.username ? `<a href="https://web.archergram.com/#@${esc(g.owner.username)}">@${esc(g.owner.username)}</a> <span class="pc">${esc(g.owner.name)}</span>` : esc(g.owner.name)) : 'Аккаунт удалён';
+  app.innerHTML = `<a class="back" href="/" data-link>← Все подарки</a><div class="item"><div>
+    <h2>${esc(g.collection)} <span style="color:var(--gold)">#${g.num}</span> ${g.status === 'on_sale' ? '<span class="badge green">На продаже</span>' : '<span class="badge">Не продаётся</span>'}</h2>
+    <table class="tbl"><tr><th>Владелец</th><td>${owner}</td></tr>
+      <tr><th>Модель</th><td>${esc(g.model.name)}<span class="pc">${pct(g.model.permille)}</span></td></tr>
+      <tr><th>Фон</th><td>${esc(g.backdrop.name)}<span class="pc">${pct(g.backdrop.permille)}</span></td></tr>
+      <tr><th>Символ</th><td>${esc(g.symbol.name)}<span class="pc">${pct(g.symbol.permille)}</span></td></tr>
+      <tr><th>Выпущено</th><td>${g.num} из ${g.total}</td></tr>
+      <tr><th>Коллекция</th><td><a href="/?collection=${g.gift_id}" data-link>${esc(g.collection)}</a></td></tr></table>
+    <div class="buybox"><div class="row">${g.status === 'on_sale'
+      ? `<div><b style="font-size:20px">${price(g)}</b><br><span style="color:var(--text2)">Цена продажи${me && g.owner && me.username && g.owner.username === me.username ? ' — это ваш подарок' : ''}</span></div><button class="btn" id="buy">Купить</button>`
+      : `<div><b>Продажа</b><br><span style="color:var(--text2)">Владелец не выставил подарок на продажу</span></div><button class="btn" disabled>Купить</button>`}</div><div class="err" id="buyerr" style="text-align:left;margin:8px 0 0"></div></div>
+    ${TRADING_NOTE}
+    <div class="h3">История владения</div>
+    <table class="tbl"><thead><tr><th>Событие</th><th>Дата</th><th>Покупатель</th></tr></thead><tbody>
+    ${j.history.map((h) => `<tr><td>${h.kind === 'issued' ? 'Улучшен до коллекционного' : h.kind === 'sale' ? 'Продан за ' + price({price: h.amount, price_gram: h.gram}) : 'Передан'}</td><td>${date(h.date)}</td><td>${h.to ? esc(h.to.username ? '@' + h.to.username : h.to.name) : '—'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="big">${artHTML(g, true)}</div></div>`;
+  hydrate(app, true);
+  const buy = document.getElementById('buy');
+  if (buy) buy.onclick = async () => {
+    if (!me) { nav('/login'); return; }
+    if (!confirm(`Купить ${g.collection} #${g.num} за ${price(g)}?`)) return;
+    buy.disabled = true; document.getElementById('buyerr').textContent = '';
+    try { await api('buy/gift/' + encodeURIComponent(g.slug), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({price: g.price, gram: !!g.price_gram})}); toast('Подарок куплен и уже в вашем профиле'); await loadMe(); route(); }
+    catch (x) { document.getElementById('buyerr').textContent = x.message; buy.disabled = false; }
+  };
+};
+
+pages.newgifts = async () => {
+  app.innerHTML = `<h1>Новые подарки</h1><p class="lead">Купите подарок из каталога ArcherGram за Stars — он появится в вашем профиле. Затем его можно улучшить до коллекционного в приложении.</p>
+    <div class="tabs"><a class="chip" href="/" data-link>Коллекционные</a><a class="chip on" href="/new" data-link>Новые подарки</a></div><div class="grid" id="ng"></div><div class="more" id="nm"></div>`;
+  let page = 1;
+  const load = async () => {
+    const j = await api('new?page=' + page);
+    const grid = document.getElementById('ng'); if (!grid) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = j.gifts.map((g) => `<div class="card"><div class="art" style="background:radial-gradient(circle at 50% 45%,#3a4a5c,#1f2830 78%)"><div class="media" data-doc="${g.doc}"></div></div><div class="meta"><b>${esc(g.title)}</b>
+      <small>${g.limited ? `Осталось ${g.remains} из ${g.total}` : 'Без ограничений'}</small>
+      <button class="btn" style="width:100%;margin-top:8px" data-buy="${g.id}" data-name="${esc(g.title)}" data-stars="${g.stars}" ${g.limited && g.remains <= 0 ? 'disabled' : ''}>${g.limited && g.remains <= 0 ? 'Раскуплено' : g.stars.toLocaleString('ru-RU') + ' ★'}</button></div></div>`).join('');
+    hydrate(tmp); [...tmp.children].forEach((c) => grid.appendChild(c));
+    const more = document.getElementById('nm');
+    more.innerHTML = page * j.page_size < j.total ? '<button class="btn gray">Показать ещё</button>' : '';
+    if (more.firstChild) more.firstChild.onclick = () => { page++; more.innerHTML = ''; load(); };
+  };
+  document.getElementById('ng').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-buy]'); if (!b) return;
+    if (!me) { nav('/login'); return; }
+    if (!confirm(`Купить «${b.dataset.name}» за ${Number(b.dataset.stars).toLocaleString('ru-RU')} ★?`)) return;
+    b.disabled = true;
+    try { await api('buy/new/' + b.dataset.buy, {method: 'POST'}); toast('Подарок куплен и уже в вашем профиле ArcherGram'); await loadMe(); }
+    catch (x) { toast(x.message); } finally { b.disabled = false; }
+  });
+  await load();
+};
+
+pages.usernames = async (q) => {
+  const s = (q.get('q') || '').replace(/^@/, '');
+  app.innerHTML = `<h1>Коллекционные имена</h1><p class="lead">Проверьте любое имя пользователя ArcherGram и посмотрите коллекционные имена.</p>
+    <form class="search" id="uf">${ICON_SEARCH}<input id="uq" placeholder="Введите имя пользователя" value="${esc(s)}" autocapitalize="off" autocomplete="off" enterkeyhint="search"></form>
+    <div id="look"></div>${AUCTION_NOTE}<div id="ul"></div>`;
+  document.getElementById('uf').onsubmit = (e) => { e.preventDefault(); const v = document.getElementById('uq').value.trim().replace(/^@/, ''); if (v) nav('/username/' + encodeURIComponent(v)); };
+  const j = await api('usernames');
+  const ul = document.getElementById('ul');
+  ul.innerHTML = j.usernames.length ? `<table class="tbl"><thead><tr><th>Имя</th><th>Статус</th><th>Владелец</th></tr></thead><tbody>${j.usernames.map((u) => `<tr><td><a href="/username/${esc(u.username)}" data-link>@${esc(u.username)}</a></td><td><span class="badge blue">Коллекционное</span></td><td>${u.owner ? esc(u.owner.name) : '—'}</td></tr>`).join('')}</tbody></table>`
+    : `<div class="empty"><b>Коллекционных имён пока нет</b>Они появятся, когда администрация ArcherGram выпустит первую коллекцию. Поиск выше уже показывает, свободно ли имя.</div>`;
+};
+
+const U_STATUS = {available: ['green', 'Свободно'], taken: ['', 'Занято'], collectible: ['blue', 'Коллекционное']};
+pages.username = async (q, name) => {
+  app.innerHTML = '<div class="empty">Загрузка…</div>';
+  let j;
+  try { j = await api('username/' + encodeURIComponent(name)); } catch (e) {
+    app.innerHTML = `<a class="back" href="/usernames" data-link>← Имена</a><div class="empty"><b>@${esc(name)}</b>${esc(e.message)}</div>`; return;
+  }
+  const u = j.username, st = U_STATUS[u.status] || ['', u.status];
+  document.title = `@${u.username} — ArcherGram Market`;
+  const how = u.status === 'available' ? 'Имя свободно: его можно занять в приложении ArcherGram в разделе «Настройки → Имя пользователя».'
+    : u.status === 'collectible' ? 'Коллекционное имя принадлежит владельцу и закреплено за его профилем.'
+    : 'Имя уже занято пользователем ArcherGram. Оно не продаётся.';
+  app.innerHTML = `<a class="back" href="/usernames" data-link>← Имена</a>
+    <div class="uname">@${esc(u.username)} <span class="badge ${st[0]}">${st[1]}</span></div>
+    <p style="color:var(--text2);margin:6px 0 18px">${how}</p>
+    <table class="tbl"><tr><th>Имя пользователя</th><td>@${esc(u.username)}</td></tr>
+      <tr><th>Ссылка</th><td>${u.status === 'available' ? '—' : `<a href="https://web.archergram.com/#@${esc(u.username)}">web.archergram.com/#@${esc(u.username)}</a>`}</td></tr>
+      <tr><th>Тип</th><td>${u.status === 'collectible' ? 'Коллекционное имя' : 'Обычное имя'}</td></tr>
+      ${u.status === 'collectible' ? `<tr><th>Владелец</th><td>${u.owner ? esc(u.owner.name) : '—'}</td></tr><tr><th>Выпущено</th><td>${date(u.created)}</td></tr>` : ''}</table>
+    <div class="buybox"><div class="row"><div><b>Аукцион</b><br><span style="color:var(--text2)">Не проводится</span></div><button class="btn" disabled>Сделать ставку</button></div></div>
+    ${AUCTION_NOTE}<div class="h3">История владения</div><div class="empty">Операций с этим именем не было.</div>`;
+};
+
+pages.collections = async () => {
+  app.innerHTML = `<h1>Коллекции</h1><p class="lead">Подарки, у которых уже есть коллекционные экземпляры.</p><div class="cols" id="cs"></div>`;
+  const j = await api('collections');
+  const cs = document.getElementById('cs');
+  if (!j.collections.length) { cs.outerHTML = '<div class="empty"><b>Коллекций пока нет</b>Они появятся, когда пользователи улучшат подарки до коллекционных.</div>'; return; }
+  cs.innerHTML = j.collections.map((c) => `<a class="col" href="/?collection=${c.id}" data-link><div class="ic"><div class="media" data-doc="${c.doc}"></div></div><div><b>${esc(c.title)}</b><small>Выпущено: ${c.issued}</small></div></a>`).join('');
+  hydrate(cs);
+};
+
+pages.auctions = async () => {
+  const j = await api('auctions');
+  app.innerHTML = `<h1>Аукционы</h1><p class="lead">Ставки на коллекционные подарки и имена.</p>${AUCTION_NOTE}
+    ${j.auctions.length ? '' : '<div class="empty"><b>Активных аукционов нет</b>Аукционы откроются вместе с торговлей. Ставки, история ставок и время окончания будут видны здесь.</div>'}`;
+};
+
+pages.login = async () => {
+  if (me) { nav('/my'); return; }
+  app.innerHTML = `<div class="box"><h2>Вход в ArcherGram Market</h2><p>Введите номер ArcherGram — код придёт в приложение ArcherGram от аккаунта ArcherGram.</p>
+    <form id="lf"><input class="field" id="ph" inputmode="tel" autocomplete="tel" placeholder="Номер ArcherGram, например +888 1234"><div class="err" id="er"></div><button class="btn" id="lb">Получить код</button></form>
+    <form id="cf" style="display:none"><input class="field" id="cd" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Код из ArcherGram"><div class="err" id="er2"></div><button class="btn" id="cb">Войти</button>
+    <p style="margin:12px 0 0"><a href="#" id="again">Изменить номер</a></p></form></div>`;
+  const lf = document.getElementById('lf'), cf = document.getElementById('cf');
+  lf.onsubmit = async (e) => {
+    e.preventDefault(); const b = document.getElementById('lb'); b.disabled = true; document.getElementById('er').textContent = '';
+    try { const r = await api('login/start', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({phone: document.getElementById('ph').value})}); toast(r.message); lf.style.display = 'none'; cf.style.display = ''; document.getElementById('cd').focus(); }
+    catch (x) { document.getElementById('er').textContent = x.message; } finally { b.disabled = false; }
+  };
+  cf.onsubmit = async (e) => {
+    e.preventDefault(); const b = document.getElementById('cb'); b.disabled = true; document.getElementById('er2').textContent = '';
+    try { await api('login/verify', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({phone: document.getElementById('ph').value, code: document.getElementById('cd').value})}); await loadMe(); nav('/my'); }
+    catch (x) { document.getElementById('er2').textContent = x.message; } finally { b.disabled = false; }
+  };
+  document.getElementById('again').onclick = (e) => { e.preventDefault(); cf.style.display = 'none'; lf.style.display = ''; };
+};
+
+pages.my = async (q) => {
+  if (!me) { nav('/login'); return; }
+  const tab = q.get('tab') || 'gifts';
+  const T = [['gifts', 'Мои подарки'], ['usernames', 'Мои имена'], ['listings', 'Мои лоты'], ['auctions', 'Мои аукционы'], ['history', 'История операций']];
+  app.innerHTML = `<h1>Мои активы</h1><p class="lead">${esc(me.name)}${me.username ? ' · @' + esc(me.username) : ''} — <a href="#" id="lo">Выйти</a></p>
+    <div class="tabs">${T.map(([k, n]) => `<a class="chip ${k === tab ? 'on' : ''}" href="/my?tab=${k}" data-link>${n}</a>`).join('')}</div><div id="mt">Загрузка…</div>`;
+  document.getElementById('lo').onclick = async (e) => { e.preventDefault(); await api('logout', {method: 'POST'}); me = null; renderHeader(); nav('/'); };
+  const mt = document.getElementById('mt');
+  if (tab === 'history') {
+    const j = await api('me/transactions');
+    const rows = j.transactions || [];
+    const K = {gift: 'Подарок', upgrade: 'Улучшение подарка', topup: 'Пополнение'};
+    mt.innerHTML = rows.length ? `<table class="tbl"><thead><tr><th>Операция</th><th>Дата</th><th>Stars</th></tr></thead><tbody>${rows.map((t) => `<tr><td>${esc(K[t.kind] || t.kind)}${t.title ? ' — ' + esc(t.title) : ''}</td><td>${date(t.date)}</td><td>${t.amount > 0 ? '+' : ''}${t.amount}</td></tr>`).join('')}</tbody></table>` : '<div class="empty"><b>Операций пока нет</b></div>';
+    return;
+  }
+  const j = await api('me/assets');
+  if (tab === 'gifts') {
+    mt.innerHTML = j.gifts.length ? `<div class="grid">${j.gifts.map(giftCard).join('')}</div>` : '<div class="empty"><b>Коллекционных подарков нет</b>Улучшите подарок в приложении ArcherGram — он появится здесь.</div>';
+    hydrate(mt);
+  } else if (tab === 'usernames') {
+    mt.innerHTML = (j.usernames || []).length ? `<table class="tbl"><tbody>${j.usernames.map((u) => `<tr><td><a href="/username/${esc(u.username)}" data-link>@${esc(u.username)}</a></td><td>${date(u.created)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty"><b>Коллекционных имён нет</b></div>';
+  } else if (tab === 'listings') {
+    mt.innerHTML = (j.listings || []).length ? `<div class="grid">${j.listings.map(giftCard).join('')}</div>` : '<div class="empty"><b>Нет выставленных подарков</b>Выставить подарок можно в приложении ArcherGram: откройте коллекционный подарок → «Продать».</div>';
+    hydrate(mt);
+  } else {
+    mt.innerHTML = AUCTION_NOTE + '<div class="empty"><b>Аукционов нет</b></div>';
+  }
+};
+
+// ---------- documents
+const DOCS = {
+ about: ['О маркете', `<p>ArcherGram Market — каталог коллекционных подарков и имён ArcherGram. Здесь можно найти любой коллекционный подарок по номеру, посмотреть его модель, фон, символ, редкость и владельца, а также проверить, свободно ли имя пользователя.</p>
+  <h2>Что работает сейчас</h2><ul><li>каталог коллекционных подарков и коллекций с поиском и фильтрами;</li><li>отдельная страница каждого подарка и имени;</li><li>вход через ArcherGram и раздел «Мои активы».</li></ul>
+  <h2>Что появится позже</h2><ul><li>продажа и покупка за Stars;</li><li>аукционы и ставки;</li><li>передача предметов другим пользователям.</li></ul><p>Эти функции включатся, когда их поддержит приложение ArcherGram: сервер не позволит купить предмет, который нельзя передать.</p>`],
+ privacy: ['Политика конфиденциальности маркета', `<p class="draft">Документ подготовлен к юридической проверке. Реквизиты оператора будут указаны после проверки.</p>
+  <p>Маркет работает с аккаунтом ArcherGram и подчиняется общей <a href="https://www.archergram.com/privacy/">Политике конфиденциальности ArcherGram</a>. Ниже — что маркет обрабатывает дополнительно.</p>
+  <h2>1. Данные для входа</h2><p>Номер ArcherGram, который вы вводите для входа, и одноразовый код. Код хранится в памяти сервера не дольше 5 минут и удаляется после входа. Сессия хранится в cookie <code>ag_market</code> до 30 дней.</p>
+  <h2>2. Публичные данные</h2><p>На страницах подарков показываются имя и имя пользователя владельца коллекционного предмета — так же, как в профиле ArcherGram. Номер телефона владельца не показывается.</p>
+  <h2>3. История операций</h2><p>В разделе «Мои активы» видна история ваших операций со Stars и подарками. Её видите только вы.</p>
+  <h2>4. Технические данные</h2><p>IP-адрес используется для защиты от подбора кодов и злоупотреблений и не хранится дольше необходимого.</p>
+  <h2>5. Ваши права</h2><p>Вы можете выйти из маркета в любой момент, удалить cookie в браузере и запросить удаление аккаунта через поддержку ArcherGram.</p>`],
+ terms: ['Условия использования маркета', `<p class="draft">Документ подготовлен к юридической проверке.</p>
+  <p>Используя ArcherGram Market, вы соглашаетесь с <a href="https://www.archergram.com/terms/">Условиями использования ArcherGram</a> и настоящими условиями.</p>
+  <h2>1. Назначение</h2><p>Маркет — каталог коллекционных предметов ArcherGram: подарков и имён.</p>
+  <h2>2. Аккаунт</h2><p>Вход выполняется аккаунтом ArcherGram. Не передавайте коды входа другим людям.</p>
+  <h2>3. Торговля</h2><p>Покупка, продажа, аукционы и передача сейчас недоступны. Правила торговли изложены в документе <a href="/trading-policy" data-link>Торговля и передача</a> и вступят в силу при запуске торговли.</p>
+  <h2>4. Запрещено</h2><ul><li>выдавать себя за других пользователей или администрацию;</li><li>пытаться получить доступ к чужим аккаунтам и активам;</li><li>автоматически опрашивать маркет с нагрузкой, мешающей его работе.</li></ul>
+  <h2>5. Ответственность</h2><p>Маркет предоставляется «как есть». Сведения о предметах берутся из данных ArcherGram и могут обновляться.</p>`],
+ cookies: ['Политика cookie', `<p>Маркет использует только одну необходимую cookie:</p>
+  <ul><li><code>ag_market</code> — подписанный идентификатор сессии после входа. Без неё невозможен раздел «Мои активы». Срок — до 30 дней или до выхода.</li></ul>
+  <p>Рекламные и аналитические cookie не используются. Отказаться можно, не выполняя вход или удалив cookie в настройках браузера.</p>`],
+ 'marketplace-rules': ['Правила маркета', `<p class="draft">Правила вступят в силу при запуске торговли. Документ подготовлен к юридической проверке.</p>
+  <h2>1. Предметы</h2><p>На маркете могут обращаться только коллекционные предметы ArcherGram: коллекционные подарки и коллекционные имена.</p>
+  <h2>2. Выставление</h2><p>Выставить предмет может только его владелец. Владение проверяется сервером ArcherGram, а не браузером.</p>
+  <h2>3. Цены</h2><p>Цены указываются в Stars ArcherGram. Stars не являются деньгами и не обмениваются на деньги.</p>
+  <h2>4. Аукционы</h2><p>Каждая ставка должна превышать предыдущую на установленный шаг. Ставка, сделанная в последние минуты, может продлить аукцион.</p>
+  <h2>5. Нарушения</h2><p>Манипуляции ценами, сговор и использование чужих аккаунтов запрещены и ведут к блокировке.</p>`],
+ 'digital-gifts': ['Цифровые подарки', `<h2>1. Что такое подарок</h2><p>Подарок — цифровой предмет внутри ArcherGram, который пользователь отправляет за Stars. Подарок можно сохранить в профиле или конвертировать обратно в Stars, если это разрешено для этого подарка.</p>
+  <h2>2. Коллекционные подарки</h2><p>Подарок можно улучшить до коллекционного: он получает уникальный номер и случайные модель, фон и символ с указанной редкостью. Номер и характеристики не меняются после улучшения.</p>
+  <h2>3. Права</h2><p>Подарки существуют только внутри ArcherGram и не являются ценными бумагами, криптовалютой или имуществом вне сервиса.</p>
+  <h2>4. Ограниченные коллекции</h2><p>Количество экземпляров ограниченной коллекции указано на её странице и не увеличивается.</p>`],
+ 'trading-policy': ['Торговля и передача', `<p class="notice" style="display:block">Сейчас торговля и передача недоступны. Сервер ArcherGram отклоняет такие операции, пока их не поддержит приложение.</p>
+  <h2>1. Когда откроется торговля</h2><p>Покупка, продажа и передача станут доступны одновременно в приложении ArcherGram и на маркете. До этого кнопки на маркете неактивны.</p>
+  <h2>2. Гарантии сделки</h2><ul><li>владение проверяется на сервере;</li><li>предмет блокируется на время сделки, чтобы его нельзя было продать дважды;</li><li>списание Stars и передача предмета выполняются одной транзакцией;</li><li>каждая операция попадает в историю владения.</li></ul>
+  <h2>3. Отмена</h2><p>Завершённую сделку отменить нельзя, кроме случаев технической ошибки или мошенничества, установленных администрацией.</p>`],
+};
+function docPage(key) {
+  const d = DOCS[key];
+  app.innerHTML = `<article class="doc"><h1>${d[0]}</h1><p class="upd">Редакция от 14 ноября 2026 года</p>${d[1]}</article>`;
+  document.title = d[0] + ' — ArcherGram Market';
+}
+
+// ---------- router
+const ROUTES = [
+  [/^\/$/, 'gifts', 'gifts'], [/^\/gifts\/?$/, 'gifts', 'gifts'], [/^\/gift\/([^/]+)$/, 'gift', 'gifts'], [/^\/new\/?$/, 'newgifts', 'gifts'],
+  [/^\/usernames\/?$/, 'usernames', 'usernames'], [/^\/username\/([^/]+)$/, 'username', 'usernames'],
+  [/^\/collections\/?$/, 'collections', 'collections'], [/^\/auctions\/?$/, 'auctions', 'auctions'],
+  [/^\/my\/?$/, 'my', 'my'], [/^\/login\/?$/, 'login', 'my'],
+];
+async function route() {
+  const url = new URL(location.href), path = url.pathname;
+  document.getElementById('hd').classList.remove('open');
+  document.title = 'ArcherGram Market';
+  if (DOCS[path.slice(1)]) { setNav(''); docPage(path.slice(1)); scrollTo(0, 0); return; }
+  for (const [re, name, k] of ROUTES) {
+    const m = path.match(re);
+    if (!m) continue;
+    setNav(k);
+    try { await pages[name](url.searchParams, m[1] && decodeURIComponent(m[1])); }
+    catch (e) { app.innerHTML = `<div class="empty"><b>${e.status === 404 ? 'Не найдено' : 'Ошибка'}</b>${esc(e.message)}</div>`; }
+    return;
+  }
+  app.innerHTML = '<div class="empty"><b>Страница не найдена</b><a href="/" data-link>На главную маркета</a></div>';
+}
+function setNav(k) { document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.k === k)); }
+function nav(href) { history.pushState(null, '', href); route(); scrollTo(0, 0); }
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-link]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey || a.target) return;
+  e.preventDefault(); nav(a.getAttribute('href'));
+});
+addEventListener('popstate', route);
+const burger = document.getElementById('burger');
+burger.onclick = () => { const o = document.getElementById('hd').classList.toggle('open'); burger.setAttribute('aria-expanded', String(o)); };
+let wallet = null;
+function renderHeader() {
+  const l = document.getElementById('login');
+  l.textContent = me ? `${wallet ? wallet.stars.toLocaleString('ru-RU') + ' ★ · ' + (wallet.gram_nanos / 1e9).toLocaleString('ru-RU', {maximumFractionDigits: 2}) + ' GRAM' : (me.username ? '@' + me.username : me.name)}` : 'Войти через ArcherGram';
+  l.setAttribute('href', me ? '/my' : '/login');
+}
+async function loadMe() { try { const j = await api('me'); me = j.user; wallet = {stars: j.stars, gram_nanos: j.gram_nanos}; } catch (e) { me = null; wallet = null; } renderHeader(); }
+(async () => { try { cfg = await api('config'); } catch (e) {} await loadMe(); route(); })();
+</script>
+</body>
+</html>

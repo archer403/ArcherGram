@@ -25,12 +25,28 @@ type Service struct {
 	mtproto.UnimplementedRPCGiftsServer
 	mtproto.UnimplementedRPCStarsServer
 	mtproto.UnimplementedRPCPaymentsServer
+	mtproto.UnimplementedRPCEmojiStatusServer
+	mtproto.UnimplementedRPCCustomEmojisServer
+	mtproto.UnimplementedRPCLangpackServer
+	mtproto.UnimplementedRPCStickersServer
+	mtproto.UnimplementedRPCAccentColorsServer
 	svcCtx *svc.ServiceContext
+	gc     *giftChanges // GiftService: Telegram gifts from the GiftChanges API (view only)
 }
 
 func New(ctx *svc.ServiceContext) *Service {
 	s := &Service{svcCtx: ctx}
 	go s.ownerBadgeLoop()
+	m := ctx.Config.Minio
+	s.gc = newGiftChanges(ctx.Dao.DB, m.Endpoint, m.AccessKeyID, m.SecretAccessKey, m.Bucket)
+	go s.gc.loop()
+	s.registerAppUpdate()
+	s.startAdmin()
+	go s.stickerLoop()
+	go func() {
+		time.Sleep(20 * time.Second)
+		s.ensureBadges(context.Background())
+	}()
 	return s
 }
 
@@ -45,7 +61,7 @@ func (s *Service) isOwner(ctx context.Context, userId int64) bool {
 		C int32 `db:"c"`
 	}
 	err := s.db().QueryRowPartial(ctx, &c,
-		"select count(*) c from users u join archer_owner_phones p on p.phone = u.phone where u.id = ?", userId)
+		"select count(*) c from ("+ownerSQL+") o where o.id = ?", userId)
 	return err == nil && c.C > 0
 }
 
@@ -58,7 +74,7 @@ func (s *Service) ownerBadgeLoop() {
 			Id int64 `db:"id"`
 		}
 		if err := s.db().QueryRowsPartial(ctx, &ids,
-			"select u.id from users u join archer_owner_phones p on p.phone = u.phone where u.verified = 0"); err == nil {
+			ownerSQL+" and u.verified = 0"); err == nil {
 			for _, v := range ids {
 				if _, err := s.svcCtx.Dao.UserClient.UserUpdateVerified(ctx, &userpb.TLUserUpdateVerified{
 					UserId:   v.Id,
@@ -70,6 +86,25 @@ func (s *Service) ownerBadgeLoop() {
 				}
 			}
 		}
+		// endless Premium for every account of the founder (100 years)
+		var np []struct {
+			Id int64 `db:"id"`
+		}
+		if err := s.db().QueryRowsPartial(ctx, &np,
+			ownerSQL+" and (u.premium = 0 or (u.premium_expire_date > 0 and u.premium_expire_date < unix_timestamp() + 365*86400))"); err == nil {
+			for _, v := range np {
+				_, _ = s.svcCtx.Dao.UserClient.UserUpdatePremium(ctx, &userpb.TLUserUpdatePremium{UserId: v.Id, Premium: mtproto.BoolFalse})
+				if _, err := s.svcCtx.Dao.UserClient.UserUpdatePremium(ctx, &userpb.TLUserUpdatePremium{
+					UserId: v.Id, Premium: mtproto.BoolTrue, Months: wrapperspb.Int32(1200),
+				}); err != nil {
+					logx.Errorf("archergram owner premium %d: %v", v.Id, err)
+				} else {
+					logx.Infof("archergram: endless premium for user %d", v.Id)
+				}
+			}
+		}
+		s.backfillGiftMsgIds(ctx)
+		s.publishDroppedUpdate(ctx)
 		time.Sleep(20 * time.Second)
 	}
 }
@@ -104,9 +139,11 @@ type giftDO struct {
 	Duration            float64 `db:"duration"`
 	Emoji               string  `db:"emoji"`
 	DateCreated         int32   `db:"date_created"`
+	Source              string  `db:"source"`
+	PreviewOnly         int32   `db:"preview_only"`
 }
 
-const giftCols = "id, title, stars, convert_stars, limited, availability_total, availability_remains, document_id, access_hash, doc_size, mime_type, width, height, duration, emoji, date_created"
+const giftCols = "id, title, stars, convert_stars, limited, availability_total, availability_remains, document_id, access_hash, doc_size, mime_type, width, height, duration, emoji, date_created, source, preview_only"
 
 type formDO struct {
 	FormId   int64  `db:"form_id"`
@@ -117,6 +154,10 @@ type formDO struct {
 	HideName int32  `db:"hide_name"`
 	Stars    int64  `db:"stars"`
 	Used     int32  `db:"used"`
+	// "gift" (buy and send) or "upgrade" (make a received gift unique)
+	Kind           string `db:"kind"`
+	SavedId        int64  `db:"saved_id"`
+	IncludeUpgrade int32  `db:"include_upgrade"`
 }
 
 type savedDO struct {
@@ -128,13 +169,18 @@ type savedDO struct {
 	NameHidden int32  `db:"name_hidden"`
 	Unsaved    int32  `db:"unsaved"`
 	Date       int32  `db:"date"`
+	MsgId      int32  `db:"msg_id"`
+	Pinned     int32  `db:"pinned"`
+	// set once the gift was upgraded to a unique collectible
+	UniqueId       int64 `db:"unique_id"`
+	PrepaidUpgrade int32 `db:"prepaid_upgrade"`
 }
 
 func (s *Service) db() *sqlx.DB { return s.svcCtx.Dao.DB }
 
 func (s *Service) loadGifts(ctx context.Context) ([]giftDO, error) {
 	var list []giftDO
-	err := s.db().QueryRowsPartial(ctx, &list, "select "+giftCols+" from archer_star_gifts order by sort_order, id")
+	err := s.db().QueryRowsPartial(ctx, &list, "select "+giftCols+" from archer_star_gifts where hidden = 0 order by stars, sort_order, id")
 	return list, err
 }
 
@@ -172,6 +218,9 @@ func textWithEntities(text string) *mtproto.TextWithEntities {
 
 // the gift picture is an animated video sticker (webm) stored by dfs as documents/<id>.dat
 func makeDocument(g *giftDO) *mtproto.Document {
+	if g.MimeType == "application/x-tgsticker" {
+		return tgsDocument(&tgDoc{DocumentId: g.DocumentId, AccessHash: g.AccessHash, DocSize: g.DocSize}, g.Emoji)
+	}
 	attrs := []*mtproto.DocumentAttribute{}
 	if g.MimeType == "video/webm" {
 		attrs = append(attrs, mtproto.MakeTLDocumentAttributeVideo(&mtproto.DocumentAttribute{
@@ -211,6 +260,8 @@ func makeStarGift(g *giftDO) *mtproto.StarGift {
 		ConvertStars:     g.ConvertStars,
 		Title_FLAGSTRING: wrapperspb.String(g.Title),
 	}
+	// every gift can be made unique: the "make unique" link opens the native variants preview
+	sg.UpgradeStars = wrapperspb.Int64(gcUpgradeStars)
 	if g.Limited != 0 {
 		sg.Limited = true
 		sg.AvailabilityRemains = wrapperspb.Int32(g.AvailabilityRemains)
@@ -285,7 +336,7 @@ func (s *Service) PaymentsGetSavedStarGifts(ctx context.Context, in *mtproto.TLP
 
 	var rows []savedDO
 	err := s.db().QueryRowsPartial(ctx, &rows,
-		"select id, owner_id, from_id, gift_id, message, name_hidden, unsaved, date from archer_saved_gifts where "+where+" order by id desc limit ? offset ?",
+		"select id, owner_id, from_id, gift_id, message, name_hidden, unsaved, date, msg_id, pinned, unique_id, prepaid_upgrade from archer_saved_gifts where "+where+" order by pinned desc, id desc limit ? offset ?",
 		owner, limit, offset)
 	if err != nil {
 		logx.WithContext(ctx).Errorf("payments.getSavedStarGifts - %v", err)
@@ -305,11 +356,26 @@ func (s *Service) PaymentsGetSavedStarGifts(ctx context.Context, in *mtproto.TLP
 			continue
 		}
 		sg := &mtproto.SavedStarGift{
-			NameHidden:   r.NameHidden != 0,
-			Unsaved:      r.Unsaved != 0,
-			Date:         r.Date,
-			Gift:         makeStarGift(g),
-			ConvertStars: wrapperspb.Int64(g.ConvertStars),
+			NameHidden:  r.NameHidden != 0,
+			Unsaved:     r.Unsaved != 0,
+			Date:        r.Date,
+			Gift:        makeStarGift(g),
+			PinnedToTop: r.Pinned > 0,
+		}
+		if r.UniqueId != 0 {
+			// upgraded: the collectible with its model / symbol / backdrop
+			if u, err := s.loadUnique(ctx, "id = ?", r.UniqueId); err == nil && u != nil {
+				sg.Gift = s.makeUniqueGift(ctx, u)
+			}
+		} else {
+			sg.ConvertStars = wrapperspb.Int64(g.ConvertStars)
+			sg.CanUpgrade = true
+			if r.PrepaidUpgrade != 0 {
+				sg.UpgradeStars = wrapperspb.Int64(gcUpgradeStars)
+			}
+		}
+		if r.MsgId > 0 {
+			sg.MsgId = wrapperspb.Int32(r.MsgId)
 		}
 		if r.NameHidden == 0 || md.UserId == owner {
 			sg.FromId = mtproto.MakePeerUser(r.FromId)
@@ -356,14 +422,17 @@ func (s *Service) starsStatus(ctx context.Context) *mtproto.Payments_StarsStatus
 	}).To_Payments_StarsStatus()
 }
 
-// PaymentsGetStarsStatus - the Stars balance
+// PaymentsGetStarsStatus - the Stars (or TON) balance with the latest operations
 func (s *Service) PaymentsGetStarsStatus(ctx context.Context, in *mtproto.TLPaymentsGetStarsStatus) (*mtproto.Payments_StarsStatus, error) {
-	return s.starsStatus(ctx), nil
+	if st, ok := s.peerBalance(ctx, in); ok { // another user's profile: their balance
+		return st, nil
+	}
+	return s.statusWithHistory(ctx, in.GetTon(), false, false, "", 20), nil
 }
 
-// PaymentsGetStarsTransactions - no history yet, just the balance
+// PaymentsGetStarsTransactions - "All operations / Incoming / Outgoing"
 func (s *Service) PaymentsGetStarsTransactions(ctx context.Context, in *mtproto.TLPaymentsGetStarsTransactions) (*mtproto.Payments_StarsStatus, error) {
-	return s.starsStatus(ctx), nil
+	return s.statusWithHistory(ctx, in.GetTon(), in.GetInbound(), in.GetOutbound(), in.GetOffset(), in.GetLimit()), nil
 }
 
 // PaymentsSendStarsForm - pays for a gift with Stars and delivers it
@@ -371,7 +440,7 @@ func (s *Service) PaymentsSendStarsForm(ctx context.Context, in *mtproto.TLPayme
 	md := metadata.RpcMetadataFromIncoming(ctx)
 	f := &formDO{}
 	if err := s.db().QueryRowPartial(ctx, f,
-		"select form_id, user_id, peer_id, gift_id, message, hide_name, stars, used from archer_payment_forms where form_id = ? limit 1",
+		"select form_id, user_id, peer_id, gift_id, message, hide_name, stars, used, kind, saved_id, include_upgrade from archer_payment_forms where form_id = ? limit 1",
 		in.GetFormId()); err != nil || f.UserId != md.UserId || f.Used != 0 {
 		return nil, errFormExpired
 	}
@@ -391,6 +460,29 @@ func (s *Service) PaymentsSendStarsForm(ctx context.Context, in *mtproto.TLPayme
 			return nil, errBalanceTooLow
 		}
 	}
+	balanceUpdate := func() *mtproto.Update {
+		nb := s.balance(ctx, md.UserId)
+		if owner {
+			nb = ownerUnlimited
+		}
+		return mtproto.MakeTLUpdateStarsBalance(&mtproto.Update{Balance_STARSAMOUNT: starsAmount(nb)}).To_Update()
+	}
+
+	// upgrade of a received gift to a unique collectible
+	if f.Kind == "upgrade" {
+		_, _ = s.db().Exec(ctx, "update archer_payment_forms set used = 1 where form_id = ?", f.FormId)
+		upd, err := s.doUpgrade(ctx, md.UserId, md.PermAuthKeyId, f.SavedId)
+		if err != nil {
+			if !owner {
+				_, _ = s.db().Exec(ctx, "update archer_stars_balance set balance = balance + ? where user_id = ?", f.Stars, md.UserId)
+			}
+			return nil, err
+		}
+		s.logTx(ctx, md.UserId, 0, -f.Stars, false, "upgrade", baseTitle(g.Title), g.Id)
+		upd.Updates = append(upd.Updates, balanceUpdate())
+		return mtproto.MakeTLPaymentsPaymentResult(&mtproto.Payments_PaymentResult{Updates: upd}).To_Payments_PaymentResult(), nil
+	}
+
 	if g.Limited != 0 {
 		r2, err := s.db().Exec(ctx, "update archer_star_gifts set availability_remains = availability_remains - 1 where id = ? and availability_remains > 0", g.Id)
 		if n, _ := r2.RowsAffected(); err != nil || n == 0 {
@@ -404,15 +496,23 @@ func (s *Service) PaymentsSendStarsForm(ctx context.Context, in *mtproto.TLPayme
 	_, _ = s.db().Exec(ctx, "update archer_payment_forms set used = 1 where form_id = ?", f.FormId)
 
 	now := int32(time.Now().Unix())
-	_, _ = s.db().Exec(ctx,
-		"insert into archer_saved_gifts(owner_id, from_id, gift_id, message, name_hidden, unsaved, date) values (?, ?, ?, ?, ?, 0, ?)",
-		f.PeerId, md.UserId, g.Id, f.Message, f.HideName, now)
+	var savedRowId int64
+	if res, err := s.db().Exec(ctx,
+		"insert into archer_saved_gifts(owner_id, from_id, gift_id, message, name_hidden, unsaved, date, prepaid_upgrade) values (?, ?, ?, ?, ?, 0, ?, ?)",
+		f.PeerId, md.UserId, g.Id, f.Message, f.HideName, now, f.IncludeUpgrade); err == nil {
+		savedRowId, _ = res.LastInsertId()
+		s.logTx(ctx, md.UserId, f.PeerId, -f.Stars, false, "gift", baseTitle(g.Title), g.Id)
+	}
 
 	action := &mtproto.MessageAction{
-		Gift:                  makeStarGift(g),
+		Gift:                   makeStarGift(g),
 		ConvertStars_FLAGINT64: wrapperspb.Int64(g.ConvertStars),
-		NameHidden:            f.HideName != 0,
-		Saved:                 true,
+		NameHidden:             f.HideName != 0,
+		Saved:                  true,
+		CanUpgrade:             true,
+	}
+	if f.IncludeUpgrade != 0 {
+		action.UpgradeStars = wrapperspb.Int64(gcUpgradeStars) // the sender paid the upgrade: free for the recipient
 	}
 	if f.Message != "" {
 		action.Message_FLAGTEXTWITHENTITIES = textWithEntities(f.Message)
@@ -425,6 +525,7 @@ func (s *Service) PaymentsSendStarsForm(ctx context.Context, in *mtproto.TLPayme
 		Action: mtproto.MakeTLMessageActionStarGift(action).To_MessageAction(),
 	}).To_Message()
 
+	randomId := rand.Int63()
 	rUpdates, err := s.svcCtx.Dao.MsgClient.MsgSendMessageV2(ctx, &msgpb.TLMsgSendMessageV2{
 		UserId:    md.UserId,
 		AuthKeyId: md.PermAuthKeyId,
@@ -433,7 +534,7 @@ func (s *Service) PaymentsSendStarsForm(ctx context.Context, in *mtproto.TLPayme
 		Message: []*msgpb.OutboxMessage{
 			msgpb.MakeTLOutboxMessage(&msgpb.OutboxMessage{
 				NoWebpage: true,
-				RandomId:  rand.Int63(),
+				RandomId:  randomId,
 				Message:   message,
 			}).To_OutboxMessage(),
 		},
@@ -442,13 +543,11 @@ func (s *Service) PaymentsSendStarsForm(ctx context.Context, in *mtproto.TLPayme
 		logx.WithContext(ctx).Errorf("payments.sendStarsForm - send gift message: %v", err)
 		return nil, err
 	}
-	newBalance := s.balance(ctx, md.UserId)
-	if owner {
-		newBalance = ownerUnlimited
+	if savedRowId > 0 {
+		// the recipient's copy is written asynchronously (inbox via Kafka): wait for it a little
+		go s.rememberGiftMsgId(f.PeerId, randomId, savedRowId)
 	}
-	rUpdates.Updates = append(rUpdates.Updates, mtproto.MakeTLUpdateStarsBalance(&mtproto.Update{
-		Balance_STARSAMOUNT: starsAmount(newBalance),
-	}).To_Update())
+	rUpdates.Updates = append(rUpdates.Updates, balanceUpdate())
 
 	return mtproto.MakeTLPaymentsPaymentResult(&mtproto.Payments_PaymentResult{
 		Updates: rUpdates,
@@ -461,12 +560,18 @@ func (s *Service) PaymentsSendStarsForm(ctx context.Context, in *mtproto.TLPayme
 func (s *Service) PaymentsGetPaymentForm(ctx context.Context, in *mtproto.TLPaymentsGetPaymentForm) (*mtproto.Payments_PaymentForm, error) {
 	md := metadata.RpcMetadataFromIncoming(ctx)
 	inv := in.GetInvoice()
+	if inv != nil && inv.GetPredicateName() == mtproto.Predicate_inputInvoiceStarGiftUpgrade {
+		return s.upgradePaymentForm(ctx, md.UserId, inv)
+	}
 	if inv == nil || inv.GetPredicateName() != mtproto.Predicate_inputInvoiceStarGift {
 		return nil, mtproto.ErrInputRequestInvalid
 	}
 	g, err := s.loadGift(ctx, inv.GetGiftId())
 	if err != nil || g == nil {
 		return nil, errGiftInvalid
+	}
+	if g.PreviewOnly != 0 {
+		return nil, errPreviewOnly // Telegram gifts are only shown, never sold
 	}
 	if g.Limited != 0 && g.AvailabilityRemains <= 0 {
 		return nil, errSoldOut
@@ -476,9 +581,13 @@ func (s *Service) PaymentsGetPaymentForm(ctx context.Context, in *mtproto.TLPaym
 	if inv.GetHideName() {
 		hide = 1
 	}
+	price, withUpgrade := g.Stars, 0
+	if inv.GetIncludeUpgrade() {
+		price, withUpgrade = g.Stars+gcUpgradeStars, 1 // "make unique": the sender prepays the upgrade
+	}
 	_, err = s.db().Exec(ctx,
-		"insert into archer_payment_forms(form_id, user_id, peer_id, gift_id, message, hide_name, stars, used, created) values (?, ?, ?, ?, ?, ?, ?, 0, ?)",
-		formId, md.UserId, peerUserId(md.UserId, inv.GetPeer()), g.Id, inv.GetMessage().GetText(), hide, g.Stars, time.Now().Unix())
+		"insert into archer_payment_forms(form_id, user_id, peer_id, gift_id, message, hide_name, stars, used, created, kind, include_upgrade) values (?, ?, ?, ?, ?, ?, ?, 0, ?, 'gift', ?)",
+		formId, md.UserId, peerUserId(md.UserId, inv.GetPeer()), g.Id, inv.GetMessage().GetText(), hide, price, time.Now().Unix(), withUpgrade)
 	if err != nil {
 		logx.WithContext(ctx).Errorf("payments.getPaymentForm - %v", err)
 		return nil, mtproto.ErrInternalServerError
@@ -488,8 +597,71 @@ func (s *Service) PaymentsGetPaymentForm(ctx context.Context, in *mtproto.TLPaym
 		Invoice: mtproto.MakeTLInvoice(&mtproto.Invoice{
 			Currency: "XTR",
 			Prices: []*mtproto.LabeledPrice{
-				mtproto.MakeTLLabeledPrice(&mtproto.LabeledPrice{Label: g.Title, Amount: g.Stars}).To_LabeledPrice(),
+				mtproto.MakeTLLabeledPrice(&mtproto.LabeledPrice{Label: g.Title, Amount: price}).To_LabeledPrice(),
 			},
 		}).To_Invoice(),
 	}).To_Payments_PaymentForm(), nil
+}
+
+// upgradePaymentForm - Stars invoice for upgrading a received Telegram gift to a unique one
+func (s *Service) upgradePaymentForm(ctx context.Context, userId int64, inv *mtproto.InputInvoice) (*mtproto.Payments_PaymentForm, error) {
+	savedId := s.savedGiftId(ctx, userId, inv.GetStargift(), 0)
+	if savedId == 0 {
+		return nil, errSavedGiftInvalid
+	}
+	var sv struct {
+		GiftId   int64 `db:"gift_id"`
+		UniqueId int64 `db:"unique_id"`
+	}
+	if err := s.db().QueryRowPartial(ctx, &sv, "select gift_id, unique_id from archer_saved_gifts where id = ? limit 1", savedId); err != nil {
+		return nil, errSavedGiftInvalid
+	}
+	if sv.UniqueId != 0 {
+		return nil, errAlreadyUnique
+	}
+	g, err := s.loadGift(ctx, sv.GiftId)
+	if err != nil || g == nil {
+		return nil, errUpgradeUnavailable
+	}
+	formId := rand.Int63()
+	if _, err = s.db().Exec(ctx,
+		"insert into archer_payment_forms(form_id, user_id, peer_id, gift_id, message, hide_name, stars, used, created, kind, saved_id) values (?, ?, ?, ?, '', 0, ?, 0, ?, 'upgrade', ?)",
+		formId, userId, userId, g.Id, int64(gcUpgradeStars), time.Now().Unix(), savedId); err != nil {
+		return nil, mtproto.ErrInternalServerError
+	}
+	return mtproto.MakeTLPaymentsPaymentFormStarGift(&mtproto.Payments_PaymentForm{
+		FormId: formId,
+		Invoice: mtproto.MakeTLInvoice(&mtproto.Invoice{
+			Currency: "XTR",
+			Prices: []*mtproto.LabeledPrice{
+				mtproto.MakeTLLabeledPrice(&mtproto.LabeledPrice{Label: baseTitle(g.Title), Amount: gcUpgradeStars}).To_LabeledPrice(),
+			},
+		}).To_Invoice(),
+	}).To_Payments_PaymentForm(), nil
+}
+
+// rememberGiftMsgId - the message id of the gift in the recipient's chat (needed for pin / hide / upgrade)
+func (s *Service) rememberGiftMsgId(ownerId, randomId, savedRowId int64) {
+	ctx := context.Background()
+	for i := 0; i < 15; i++ {
+		time.Sleep(time.Second)
+		var box struct {
+			Id int32 `db:"user_message_box_id"`
+		}
+		if err := s.db().QueryRowPartial(ctx, &box, "select user_message_box_id from messages where user_id = ? and random_id = ? limit 1", ownerId, randomId); err == nil {
+			_, _ = s.db().Exec(ctx, "update archer_saved_gifts set msg_id = ? where id = ?", box.Id, savedRowId)
+			return
+		}
+	}
+}
+
+// backfillGiftMsgIds - safety net for gifts whose message id is still unknown
+func (s *Service) backfillGiftMsgIds(ctx context.Context) {
+	_, _ = s.db().Exec(ctx, `update archer_saved_gifts s set s.msg_id = coalesce((
+		select m.user_message_box_id from messages m
+		where m.user_id = s.owner_id and m.sender_user_id = s.from_id
+		  and json_unquote(json_extract(m.message_data, '$.action.predicate_name')) = 'messageActionStarGift'
+		  and cast(json_unquote(json_extract(m.message_data, '$.action.gift.id')) as signed) = s.gift_id
+		order by abs(m.date2 - s.date) limit 1), 0)
+		where s.msg_id = 0 and s.date < unix_timestamp() - 5`)
 }

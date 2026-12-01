@@ -10,7 +10,8 @@ import (
 )
 
 type (
-	Config = config.Config
+	Config    = config.Config
+	MinioConf = config.MinioConf
 )
 
 func New(c Config) *service.Service {

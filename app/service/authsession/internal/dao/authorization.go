@@ -21,6 +21,7 @@ package dao
 import (
 	"context"
 	"net"
+	"strings"
 
 	"github.com/teamgram/marmota/pkg/stores/sqlx"
 	"github.com/teamgram/proto/mtproto"
@@ -40,7 +41,17 @@ func (d *Dao) getCountryAndRegionByIp(ip string) (string, string) {
 			return "UNKNOWN", ""
 		}
 
-		return r.City.Names["en"] + ", " + r.Country.Names["en"], r.Country.IsoCode
+		city, country := r.City.Names["ru"], r.Country.Names["ru"]
+		if city == "" {
+			city = r.City.Names["en"]
+		}
+		if country == "" {
+			country = r.Country.Names["en"]
+		}
+		if city == "" {
+			return country, r.Country.IsoCode
+		}
+		return city + ", " + country, r.Country.IsoCode
 	}
 }
 
@@ -62,11 +73,11 @@ func (d *Dao) GetAuthorization(ctx context.Context, authKeyId int64) (*mtproto.A
 		OfficialApp:     true,
 		Hash:            0,
 		PasswordPending: false,
-		DeviceModel:     cData.DeviceModel(),
-		Platform:        "",
+		DeviceModel:     archerDevice(cData.DeviceModel()),
+		Platform:        archerPlatform(cData.LangPack()),
 		SystemVersion:   cData.SystemVersion(),
 		ApiId:           cData.ApiId(),
-		AppName:         cData.LangPack(),
+		AppName:         archerAppName(cData.LangPack()),
 		AppVersion:      cData.AppVersion(),
 		DateCreated:     0,
 		DateActive:      0,
@@ -106,11 +117,11 @@ func (d *Dao) GetAuthorizations(ctx context.Context, userId int64, excludeAuthKe
 					OfficialApp:     true,
 					PasswordPending: false,
 					Hash:            cData.Hash(),
-					DeviceModel:     cData.DeviceModel(),
-					Platform:        "",
+					DeviceModel:     archerDevice(cData.DeviceModel()),
+					Platform:        archerPlatform(cData.LangPack()),
 					SystemVersion:   cData.SystemVersion(),
 					ApiId:           cData.ApiId(),
-					AppName:         cData.LangPack(),
+					AppName:         archerAppName(cData.LangPack()),
 					AppVersion:      cData.AppVersion(),
 					DateCreated:     int32(cData.DateCreated()),
 					DateActive:      int32(cData.DateActivated()),
@@ -171,4 +182,51 @@ func (d *Dao) ResetAuthorization(ctx context.Context, userId int64, authKeyId, h
 		cacheKeyIdList...)
 
 	return keyIdList
+}
+
+// ArcherGram: the client picks the device icon by platform ("Android" -> the Android robot)
+func archerPlatform(langPack string) string {
+	switch strings.ToLower(langPack) {
+	case "android", "android_x":
+		return "Android"
+	case "ios":
+		return "iOS"
+	case "macos":
+		return "macOS"
+	case "tdesktop":
+		return "Desktop"
+	case "weba", "webk", "web":
+		return "Web"
+	}
+	return ""
+}
+
+func archerAppName(langPack string) string {
+	switch strings.ToLower(langPack) {
+	case "android", "android_x":
+		return "ArcherGram Android"
+	case "ios":
+		return "ArcherGram iOS"
+	case "macos":
+		return "ArcherGram macOS"
+	case "tdesktop":
+		return "ArcherGram Desktop"
+	case "weba", "webk", "web":
+		return "ArcherGram Web"
+	}
+	return langPack
+}
+
+// archerDevice - "samsungSM-S711B" -> "Samsung SM-S711B"
+func archerDevice(m string) string {
+	for _, brand := range []string{"samsung", "xiaomi", "redmi", "poco", "huawei", "honor", "oneplus", "oppo", "vivo", "realme", "google", "motorola", "nokia", "sony", "asus", "lenovo", "nothing", "tecno", "infinix", "zte", "meizu"} {
+		if strings.HasPrefix(strings.ToLower(m), brand) && len(m) > len(brand) {
+			rest := strings.TrimSpace(m[len(brand):])
+			if strings.HasPrefix(strings.ToLower(rest), brand) {
+				rest = strings.TrimSpace(rest[len(brand):])
+			}
+			return strings.ToUpper(brand[:1]) + brand[1:] + " " + rest
+		}
+	}
+	return m
 }

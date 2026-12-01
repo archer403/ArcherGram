@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ArcherGram Admin</title>
+<style>
+:root{
+  --bg:#181818;--bar:#212121;--sec:#212121;--div:#2c2c2c;--text:#ffffff;--sub:#8e8e93;--link:#64b5f6;--head:#64b5f6;
+  --accent:#3e88f7;--red:#ff5c5c;--green:#4cd964;--gold:#ffb43a;--ton:#2aa6f0;--press:rgba(255,255,255,.06);
+  --sw-off:#4a4a4a;--dialog:#2a2a2a;--input:#121212;--bubble:#2b5278;--chip:#2c2c2c;
+}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
+  --bg:#f0f0f0;--bar:#ffffff;--sec:#ffffff;--div:#e8e8e8;--text:#000;--sub:#8a8a8e;--link:#3a8bd6;--head:#3a8bd6;
+  --press:rgba(0,0,0,.05);--sw-off:#c7c7cc;--dialog:#fff;--input:#f2f2f7;--bubble:#effdde;--chip:#eef0f4;
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 Roboto,-apple-system,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.appbar{position:sticky;top:0;z-index:10;background:var(--bar);display:flex;align-items:center;gap:8px;height:56px;padding:0 8px 0 4px;box-shadow:0 1px 0 var(--div)}
+.appbar .t{font-size:20px;font-weight:500;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:44px;height:44px;border:0;background:none;color:var(--text);border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.ib:active{background:var(--press)}
+.ib svg{width:24px;height:24px}
+.tabs{display:flex;background:var(--bar);position:sticky;top:56px;z-index:9;border-bottom:1px solid var(--div)}
+.tab{flex:1;text-align:center;padding:12px 4px 10px;font-size:14px;font-weight:500;color:var(--sub);cursor:pointer;border-bottom:3px solid transparent}
+.tab.on{color:var(--accent);border-color:var(--accent)}
+.page{display:none;max-width:720px;margin:0 auto;padding-bottom:40px}.page.on{display:block}
+.search{padding:8px 12px;background:var(--bar)}
+.search input{width:100%;border:0;border-radius:22px;padding:10px 16px 10px 40px;background:var(--input);color:var(--text);font-size:16px;outline:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center}
+.hdr{color:var(--head);font-size:15px;font-weight:500;padding:16px 16px 8px}
+.sec{background:var(--sec);margin-bottom:10px}
+.cell{display:flex;align-items:center;gap:16px;padding:0 16px;min-height:52px;cursor:pointer;position:relative}
+.cell:active{background:var(--press)}
+.cell + .cell::before{content:"";position:absolute;top:0;right:0;left:72px;border-top:1px solid var(--div)}
+.cell.noicon + .cell.noicon::before{left:16px}
+.ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;color:#fff}
+.ic svg{width:18px;height:18px}
+.cell .tx{flex:1;min-width:0;padding:10px 0}
+.cell .tx .s{color:var(--sub);font-size:13px;margin-top:1px}
+.cell .val{color:var(--link);font-size:15px;white-space:nowrap}
+.cell.red .tx{color:var(--red)}
+.cell.blue .tx{color:var(--link)}
+.chat{display:flex;align-items:center;gap:12px;padding:8px 12px;cursor:pointer;position:relative;background:var(--sec)}
+.chat:active{background:var(--press)}
+.chat + .chat::before{content:"";position:absolute;top:0;right:0;left:76px;border-top:1px solid var(--div)}
+.av{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-weight:500;color:#fff;font-size:22px;flex:none;background:linear-gradient(#72d5fd,#2a9ef1)}
+.chat .main{flex:1;min-width:0}
+.nm{font-weight:500;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
+.nm .n{overflow:hidden;text-overflow:ellipsis}
+.chat .sub{color:var(--sub);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.chat .rt{text-align:right;font-size:13px;color:var(--sub);flex:none;line-height:1.5}
+.chk{width:16px;height:16px;flex:none}
+.lvl{font-size:11px;font-weight:700;border-radius:5px;padding:0 5px;background:var(--chip);color:var(--text);line-height:16px}
+.tag{font-size:11px;border-radius:5px;padding:0 5px;line-height:16px;font-weight:500}
+.tag.owner{background:rgba(255,180,58,.18);color:var(--gold)}.tag.del{background:rgba(255,92,92,.18);color:var(--red)}
+.star{color:var(--gold)}.ton{color:var(--ton)}
+.profile{display:none;position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto}
+.profile.on{display:block}
+.phead{background:var(--bar);padding:8px 0 20px;text-align:center}
+.phead .bar{display:flex;align-items:center;height:48px;padding:0 4px}
+.phead .av{width:92px;height:92px;font-size:38px;margin:0 auto 10px}
+.phead .pn{font-size:21px;font-weight:500;display:flex;justify-content:center;align-items:center;gap:6px;padding:0 16px}
+.phead .ps{color:var(--sub);font-size:14px;margin-top:4px}
+.bal{display:flex;justify-content:center;gap:8px;margin-top:12px}
+.pill{background:var(--chip);border-radius:16px;padding:5px 12px;font-size:14px;font-weight:500}
+.sw{width:36px;height:14px;border-radius:7px;background:var(--sw-off);position:relative;flex:none;margin-right:4px;transition:background .15s}
+.sw::after{content:"";position:absolute;top:-3px;left:-2px;width:20px;height:20px;border-radius:50%;background:#e9e9e9;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:left .15s,background .15s}
+.sw.on{background:rgba(62,136,247,.55)}.sw.on::after{left:18px;background:var(--accent)}
+.dlg-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:none;align-items:center;justify-content:center;padding:24px}
+.dlg-bg.on{display:flex}
+.dlg{background:var(--dialog);border-radius:8px;width:100%;max-width:360px;padding:22px 24px 8px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.dlg h3{margin:0 0 12px;font-size:20px;font-weight:500}
+.dlg p{margin:0 0 12px;color:var(--sub);font-size:15px}
+.dlg input,.dlg textarea,.fld{width:100%;border:0;border-bottom:2px solid var(--accent);background:transparent;color:var(--text);font-size:17px;padding:8px 0;outline:none;font-family:inherit;resize:vertical}
+.dlg .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.dlg .opt{border:1px solid var(--div);border-radius:16px;padding:6px 12px;font-size:14px;cursor:pointer}
+.dlg .opt.on{border-color:var(--accent);color:var(--accent)}
+.dlg .btns{display:flex;justify-content:flex-end;gap:4px;margin-top:16px}
+.tb{background:none;border:0;color:var(--accent);font-size:15px;font-weight:500;text-transform:uppercase;padding:10px 12px;border-radius:4px;cursor:pointer}
+.tb:active{background:var(--press)}.tb.red{color:var(--red)}
+.compose{background:var(--sec);padding:12px 16px 16px;margin-bottom:10px}
+.compose .fld{margin-bottom:12px}
+.compose textarea.fld{min-height:90px}
+.seg{display:flex;gap:8px;margin:4px 0 12px;flex-wrap:wrap}
+.seg .opt{border:1px solid var(--div);border-radius:16px;padding:6px 12px;font-size:14px;cursor:pointer}
+.seg .opt.on{border-color:var(--accent);color:var(--accent)}
+.btn{width:100%;border:0;border-radius:8px;background:var(--accent);color:#fff;font-size:15px;font-weight:500;padding:13px;cursor:pointer;text-transform:uppercase;letter-spacing:.02em}
+.btn:disabled{opacity:.5}
+.log{padding:8px 12px}
+.bub{background:var(--bubble);border-radius:12px 12px 12px 4px;padding:8px 12px;margin:6px 0;max-width:88%;white-space:pre-wrap;word-wrap:break-word}
+.bub b{display:block;margin-bottom:4px}
+.bub .m{color:var(--sub);font-size:12px;margin-top:4px;text-align:right}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--div)}
+.st{background:var(--sec);padding:16px}
+.st b{font-size:24px;font-weight:500;display:block}.st span{color:var(--sub);font-size:14px}
+.empty{color:var(--sub);text-align:center;padding:48px 16px}
+.toast{position:fixed;left:12px;right:12px;bottom:16px;max-width:560px;margin:0 auto;background:#333;color:#fff;border-radius:8px;padding:14px 16px;font-size:15px;z-index:60;transform:translateY(150%);transition:transform .2s}
+.toast.on{transform:none}
+.badgepick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.bp{border:2px solid var(--div);border-radius:10px;padding:8px 2px;text-align:center;font-size:12px;cursor:pointer}
+.bp.on{border-color:var(--accent)}
+.bp i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;margin:0 auto 4px;font-style:normal;font-weight:700;font-size:13px}
+</style>
+</head>
+<body>
+<div class="appbar"><div style="width:8px"></div><div class="t">ArcherGram Admin</div><div class="ib" id="me" title=""></div></div>
+<div class="tabs">
+  <div class="tab on" data-p="users">Пользователи</div>
+  <div class="tab" data-p="notify">Уведомления</div>
+  <div class="tab" data-p="appeals">Жалобы <span id="apCnt"></span></div>
+  <div class="tab" data-p="stats">Статистика</div>
+</div>
+
+<div class="page on" id="p-users">
+  <div class="search"><input id="q" placeholder="Поиск" autocomplete="off"></div>
+  <div id="list"><div class="empty">Загрузка…</div></div>
+</div>
+
+<div class="page" id="p-notify">
+  <div class="hdr">Служебные уведомления</div>
+  <div class="sec">
+    <div class="chat" style="cursor:default"><div class="av" id="svcAv">A</div><div class="main"><div class="nm"><span class="n" id="svcName">ArcherGram</span><svg class="chk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#3e88f7"/><path d="m7 12.5 3.2 3.2L17 9" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></div><div class="sub" id="svcAbout">Служебный аккаунт · ID 777000</div></div></div>
+    <div class="cell" id="svcEdit"><div class="ic" style="background:#5a9ee6">✎</div><div class="tx">Имя и описание аккаунта</div></div>
+  </div>
+  <div class="hdr">Новое сообщение</div>
+  <div class="compose">
+    <div class="seg" id="toSeg"><span class="opt on" data-to="all">Всем пользователям</span><span class="opt" data-to="one">Одному</span></div>
+    <input class="fld" id="toUser" placeholder="ID, @username или номер" style="display:none">
+    <input class="fld" id="nTitle" placeholder="Заголовок (жирным, необязательно)" maxlength="120">
+    <textarea class="fld" id="nText" placeholder="Текст сообщения" maxlength="4000"></textarea>
+    <button class="btn" id="nSend">Отправить</button>
+  </div>
+  <div class="hdr">Отправленные</div>
+  <div class="sec log" id="log"><div class="empty">Пока пусто</div></div>
+</div>
+
+<div class="page" id="p-appeals">
+  <div class="hdr">Обжалования блокировок</div>
+  <div id="appeals"><div class="empty">Загрузка…</div></div>
+</div>
+
+<div class="page" id="p-stats">
+  <div class="hdr">ArcherGram</div>
+  <div class="stats">
+    <div class="st"><b id="sUsers">–</b><span>пользователей</span></div>
+    <div class="st"><b id="sDeleted">–</b><span>удалено</span></div>
+    <div class="st"><b id="sGifts">–</b><span>подарков отправлено</span></div>
+    <div class="st"><b id="sUnique">–</b><span>уникальных подарков</span></div>
+  </div>
+</div>
+
+<div class="profile" id="profile"></div>
+<div class="dlg-bg" id="dlgBg"><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const AV = [['#ff885e','#ff516a'],['#ffcd6a','#ffa85c'],['#82b1ff','#665fff'],['#a0de7e','#54cb68'],['#53edd6','#28c9b7'],['#72d5fd','#2a9ef1'],['#e0a2f3','#d669ed']];
+let BADGES = [], LEVELS = [], users = [], cur = null;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n).toLocaleString('ru-RU');
+const ton = n => (n / 1e9).toLocaleString('ru-RU', {maximumFractionDigits: 4});
+const name = u => ((u.first_name || '') + ' ' + (u.last_name || '')).trim() || ('ID ' + u.id);
+const level = s => { let l = 0; for (let i = 1; i < LEVELS.length; i++) if (s >= LEVELS[i]) l = i; return l; };
+const owner = u => u.owner_phone && !u.excluded;
+const av = (u, big) => { const c = AV[u.id % AV.length]; return `<div class="av" style="background:linear-gradient(${c[0]},${c[1]})">${esc((name(u)[0] || '?').toUpperCase())}</div>`; };
+const CHECK = '<svg class="chk" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#3e88f7"/><path d="m7 12.5 3.2 3.2L17 9" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';
+const ICONS = {
+  star:'<svg viewBox="0 0 24 24" fill="#fff"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+  ton:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M5 6h14l-7 13z"/><path d="M12 6v13"/></svg>',
+  badge:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="m6 12.5 4 4L18 8"/></svg>',
+  prem:'<svg viewBox="0 0 24 24" fill="#fff"><path d="m12 2 3 6 6 1-4.5 4.3L18 20l-6-3.2L6 20l1.5-6.7L3 9l6-1z"/></svg>',
+  crown:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
+  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M5 19V11M12 19V5M19 19v-6"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 17V11a6 6 0 1 1 12 0v6l2 2H4z"/><path d="M10 21h4"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  snow:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>',
+};
+
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2500); }
+async function api(path, body) {
+  const r = await fetch('/api/' + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('Ошибка ' + r.status));
+  return j;
+}
+
+/* ---------- dialogs (Telegram style) ---------- */
+function dialog({title, text, body = '', ok = 'OK', danger = false, onOk}) {
+  $('#dlg').innerHTML = `<h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${body}
+    <div class="btns"><button class="tb" data-x="0">Отмена</button><button class="tb ${danger ? 'red' : ''}" data-x="1">${esc(ok)}</button></div>`;
+  $('#dlgBg').classList.add('on');
+  const f = $('#dlg').querySelector('input,textarea'); if (f) setTimeout(() => f.focus(), 50);
+  $('#dlg').onclick = async e => {
+    const o = e.target.closest('.opt'); if (o) { o.parentNode.querySelectorAll('.opt').forEach(x => x.classList.toggle('on', x === o)); return; }
+    const b = e.target.closest('.bp'); if (b) { b.parentNode.querySelectorAll('.bp').forEach(x => x.classList.toggle('on', x === b)); return; }
+    const x = e.target.closest('[data-x]'); if (!x) return;
+    if (x.dataset.x === '1' && onOk) { if (await onOk($('#dlg')) === false) return; }
+    $('#dlgBg').classList.remove('on');
+  };
+}
+$('#dlgBg').addEventListener('click', e => { if (e.target.id === 'dlgBg') $('#dlgBg').classList.remove('on'); });
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + t.dataset.p));
+  if (t.dataset.p === 'notify') loadService();
+  if (t.dataset.p === 'stats') loadStats();
+  if (t.dataset.p === 'appeals') loadAppeals();
+});
+
+/* ---------- users ---------- */
+function row(u) {
+  const lv = level(u.spent + u.rating_bonus);
+  return `<div class="chat" data-id="${u.id}">${av(u)}<div class="main">
+    <div class="nm"><span class="n">${esc(name(u))}</span>${u.verified ? CHECK : ''}${lv ? `<span class="lvl">${lv}</span>` : ''}${owner(u) ? '<span class="tag owner">владелец</span>' : ''}${u.banned || u.deleted ? '<span class="tag del">удалён</span>' : ''}${u.frozen_until ? '<span class="tag" style="background:rgba(100,181,246,.18);color:#64b5f6">❄ заморожен</span>' : ''}</div>
+    <div class="sub">${u.username ? '@' + esc(u.username) + ' · ' : ''}+${esc(u.phone)}</div></div>
+    <div class="rt"><div class="star">★ ${owner(u) ? '∞' : fmt(u.stars)}</div><div class="ton">◆ ${ton(u.ton_nanos)}</div></div></div>`;
+}
+function renderList() {
+  $('#list').innerHTML = users.length ? `<div class="sec">${users.map(row).join('')}</div>` : '<div class="empty">Никого не найдено</div>';
+}
+let qt; $('#q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(loadUsers, 250); });
+async function loadUsers() { try { users = await api('users?q=' + encodeURIComponent($('#q').value)); renderList(); } catch (e) { toast(e.message); } }
+$('#list').addEventListener('click', e => { const c = e.target.closest('.chat'); if (c) openProfile(users.find(u => u.id == c.dataset.id)); });
+
+function cell(icon, color, title, sub, val, act, cls = '') {
+  return `<div class="cell ${cls}" data-act="${act}"><div class="ic" style="background:${color}">${ICONS[icon]}</div><div class="tx">${title}${sub ? `<div class="s">${sub}</div>` : ''}</div>${val ?? ''}</div>`;
+}
+const sw = on => `<div class="sw ${on ? 'on' : ''}"></div>`;
+
+function openProfile(u) {
+  cur = u;
+  const st = u.spent + u.rating_bonus, lv = level(st), b = BADGES.find(x => x.doc_id === u.badge_icon);
+  $('#profile').innerHTML = `<div class="phead"><div class="bar"><button class="ib" id="pBack">${ICONS.back}</button></div>
+      ${av(u)}<div class="pn">${esc(name(u))}${u.verified ? CHECK : ''}</div>
+      <div class="ps">${u.username ? '@' + esc(u.username) + ' · ' : ''}+${esc(u.phone)} · ID ${u.id}</div>
+      <div class="bal"><span class="pill ton">◆ ${ton(u.ton_nanos)}</span><span class="pill star">★ ${owner(u) ? '∞' : fmt(u.stars)}</span>${lv ? `<span class="pill">Уровень ${lv}</span>` : ''}</div></div>
+    <div class="hdr">Баланс</div><div class="sec">
+      ${cell('star', '#ffa726', 'Звёзды', owner(u) ? 'Безлимит владельца' : 'Выдать или списать', `<span class="val">${owner(u) ? '∞' : fmt(u.stars)}</span>`, 'stars')}
+      ${cell('ton', '#2aa6f0', 'TON', 'Выдать или списать', `<span class="val">${ton(u.ton_nanos)}</span>`, 'ton')}
+    </div>
+    <div class="hdr">Значки и статус</div><div class="sec">
+      ${cell('badge', '#5c6bc0', 'Значок верификации', b ? esc(b.name) + ' · ' + esc(u.badge_text) : 'Нет', '', 'badge')}
+      ${cell('check', '#3e88f7', 'Синяя галочка', '', sw(u.verified), 'verified')}
+      ${cell('prem', '#a463f2', 'Premium навсегда', '', sw(u.premium), 'premium')}
+      ${cell('crown', '#ffb43a', 'Права владельца', 'Бесплатные подарки и звёзды, админ-панель', sw(owner(u)), 'owner')}
+      ${cell('chart', '#4caf50', 'Рейтинг', `Уровень ${lv} · ${fmt(st)} ★ (подарки ${fmt(u.spent)} + бонус ${fmt(u.rating_bonus)})`, '', 'rating')}
+    </div>
+    <div class="hdr">Действия</div><div class="sec">
+      ${cell('bell', '#5a9ee6', 'Служебное уведомление', 'Сообщение от ArcherGram этому пользователю', '', 'notify', 'blue')}
+      ${cell('snow', '#64b5f6', u.frozen_until ? 'Разморозить аккаунт' : 'Заморозить аккаунт', u.frozen_until ? 'Заморожен ' + (u.frozen_until > 2000000000 ? 'навсегда' : 'до ' + new Date(u.frozen_until * 1000).toLocaleDateString('ru-RU')) : 'Сможет читать, писать только в поддержку', sw(!!u.frozen_until), 'freeze')}
+      ${u.banned || u.deleted ? cell('check', '#4cd964', 'Вернуть аккаунт', 'Снова сможет войти по номеру', '', 'restore', 'blue') : cell('trash', '#ff5c5c', 'Удалить аккаунт', 'Выход со всех устройств, вход по номеру закрыт', '', 'delete', 'red')}
+    </div>`;
+  $('#profile').classList.add('on');
+  $('#pBack').onclick = () => $('#profile').classList.remove('on');
+}
+
+async function act(action, body, msg) {
+  try { const nu = await api(`user/${cur.id}/${action}`, body); Object.assign(cur, nu); renderList(); openProfile(cur); toast(msg); return true; }
+  catch (e) { toast(e.message); return false; }
+}
+
+$('#profile').addEventListener('click', e => {
+  const c = e.target.closest('[data-act]'); if (!c) return;
+  const u = cur, a = c.dataset.act;
+  if (a === 'stars' || a === 'ton') {
+    const isT = a === 'ton';
+    dialog({title: isT ? 'TON' : 'Звёзды', text: `Баланс: ${isT ? ton(u.ton_nanos) + ' TON' : (owner(u) ? '∞' : fmt(u.stars) + ' ★')}`,
+      body: `<input type="number" ${isT ? 'step="0.001" inputmode="decimal"' : 'inputmode="numeric"'} placeholder="Количество"><div class="opts"><span class="opt on" data-s="1">Выдать</span><span class="opt" data-s="-1">Списать</span></div>
+        <div class="opts">${(isT ? [0.1, 1, 10, 100] : [100, 1000, 10000, 100000]).map(v => `<span class="opt" data-v="${v}">${fmt(v)}</span>`).join('')}</div>`,
+      ok: 'Готово', onOk: async d => {
+        const sign = +(d.querySelector('[data-s].on')?.dataset.s || 1);
+        const quick = d.querySelectorAll('.opts')[1].querySelector('.opt.on');
+        const v = +d.querySelector('input').value || (quick ? +quick.dataset.v : 0);
+        if (!v) { toast('Введите количество'); return false; }
+        return act(a, {delta: sign * v}, sign > 0 ? `+${fmt(v)} ${isT ? 'TON' : '★'}` : `−${fmt(v)} ${isT ? 'TON' : '★'}`);
+      }});
+  } else if (a === 'badge') {
+    const sel = BADGES.find(x => x.doc_id === u.badge_icon);
+    const look = k => k === 'dev_blue' ? ['#1e88e5', '#fff', '&lt;/&gt;'] : k === 'dev_white' ? ['#e9edf3', '#222', '&lt;/&gt;'] : ['#ffb43a', '#fff', '♛'];
+    dialog({title: 'Значок верификации', body: `<div class="badgepick"><div class="bp ${!sel ? 'on' : ''}" data-k=""><i style="background:var(--chip)">✕</i>Нет</div>
+        ${BADGES.map(x => { const l = look(x.key); return `<div class="bp ${sel && sel.key === x.key ? 'on' : ''}" data-k="${x.key}"><i style="background:${l[0]};color:${l[1]}">${l[2]}</i>${esc(x.name)}</div>`; }).join('')}</div>
+        <input maxlength="70" placeholder="Подпись в профиле" value="${esc(u.badge_text || 'Аккаунт верифицирован ArcherGram')}" style="margin-top:12px">`,
+      ok: 'Сохранить', onOk: d => { const k = d.querySelector('.bp.on')?.dataset.k || ''; return act('badge', {key: k, text: d.querySelector('input').value}, k ? 'Значок выдан' : 'Значок снят'); }});
+  } else if (a === 'verified' || a === 'premium') {
+    act(a, {on: !u[a]}, !u[a] ? 'Включено' : 'Выключено');
+  } else if (a === 'owner') {
+    const on = !owner(u);
+    if (on) act('owner', {on}, 'Права владельца выданы');
+    else dialog({title: 'Права владельца', text: `Забрать права владельца у ${name(u)}?`, ok: 'Забрать', danger: true, onOk: () => act('owner', {on: false}, 'Права забраны')});
+  } else if (a === 'rating') {
+    dialog({title: 'Рейтинг', text: `Подарки: ${fmt(u.spent)} ★. Бонус добавляется сверху.`,
+      body: `<input type="number" inputmode="numeric" value="${u.rating_bonus}" placeholder="Бонус рейтинга"><div class="opts">${LEVELS.slice(1).map((v, i) => `<span class="opt" data-lv="${Math.max(0, v - u.spent)}">Ур. ${i + 1}</span>`).join('')}</div>`,
+      ok: 'Сохранить', onOk: d => { const o = d.querySelector('.opt.on'); const v = o ? +o.dataset.lv : (+d.querySelector('input').value || 0); return act('rating', {value: v}, 'Рейтинг сохранён'); }});
+  } else if (a === 'notify') {
+    dialog({title: 'Сообщение от ArcherGram', text: `Получатель: ${name(u)}`, body: `<input placeholder="Заголовок (необязательно)" maxlength="120"><textarea rows="4" placeholder="Текст" maxlength="4000" style="margin-top:8px"></textarea>`,
+      ok: 'Отправить', onOk: d => { const t = d.querySelector('textarea').value.trim(); if (!t) { toast('Введите текст'); return false; } return act('notify', {title: d.querySelector('input').value, text: t}, 'Отправлено'); }});
+  } else if (a === 'freeze') {
+    if (u.frozen_until) { act('freeze', {on: false}, 'Аккаунт разморожен'); return; }
+    dialog({title: 'Заморозить аккаунт', text: `${name(u)} сможет входить и читать, но писать — только в поддержку. В профиле появится ❄ «Аккаунт заморожен».`,
+      body: `<div class="opts">${[[1, '1 день'], [7, '7 дней'], [30, '30 дней'], [0, 'Навсегда']].map(([d, t], i) => `<span class="opt ${i === 3 ? 'on' : ''}" data-d="${d}">${t}</span>`).join('')}</div>`,
+      ok: 'Заморозить', danger: true, onOk: d => act('freeze', {on: true, value: +(d.querySelector('.opt.on')?.dataset.d || 0)}, 'Аккаунт заморожен')});
+  } else if (a === 'delete') {
+    dialog({title: 'Удалить аккаунт', text: `${name(u)} выйдет со всех устройств, для всех станет «Удалённым аккаунтом», а вход по номеру будет закрыт. Вернуть можно здесь или по его жалобе.`,
+      body: '<input placeholder="Причина (видна вам в жалобах)" maxlength="200">', ok: 'Удалить', danger: true,
+      onOk: d => act('delete', {text: d.querySelector('input').value}, 'Аккаунт удалён')});
+  } else if (a === 'restore') {
+    act('restore', {}, 'Аккаунт возвращён');
+  }
+});
+
+/* ---------- service notifications ---------- */
+let toAll = true;
+$('#toSeg').onclick = e => { const o = e.target.closest('.opt'); if (!o) return; toAll = o.dataset.to === 'all'; $('#toSeg').querySelectorAll('.opt').forEach(x => x.classList.toggle('on', x === o)); $('#toUser').style.display = toAll ? 'none' : ''; };
+async function loadService() {
+  try {
+    const s = await api('service');
+    $('#svcName').textContent = s.account.first_name || 'ArcherGram';
+    $('#svcAbout').textContent = s.account.about || 'Служебный аккаунт · ID 777000';
+    $('#svcAv').textContent = (s.account.first_name || 'A')[0].toUpperCase();
+    $('#log').innerHTML = s.log.length ? s.log.map(l => `<div class="bub">${l.title ? `<b>${esc(l.title)}</b>` : ''}${esc(l.text)}<div class="m">${l.target ? '→ ' + esc(l.name.trim() || 'ID ' + l.target) : '→ всем'} · ${new Date(l.date * 1000).toLocaleString('ru-RU')}</div></div>`).join('') : '<div class="empty">Пока пусто</div>';
+  } catch (e) { toast(e.message); }
+}
+$('#svcEdit').onclick = () => dialog({title: 'Служебный аккаунт', body: `<input id="svN" maxlength="64" placeholder="Имя" value="${esc($('#svcName').textContent)}"><input id="svA" maxlength="140" placeholder="Описание" style="margin-top:12px" value="${esc($('#svcAbout').textContent.startsWith('Служебный аккаунт ·') ? '' : $('#svcAbout').textContent)}">`,
+  ok: 'Сохранить', onOk: async d => { try { await api('service', {first_name: d.querySelector('#svN').value, about: d.querySelector('#svA').value}); toast('Сохранено'); loadService(); } catch (e) { toast(e.message); return false; } }});
+$('#nSend').onclick = async () => {
+  const title = $('#nTitle').value.trim(), text = $('#nText').value.trim();
+  if (!text) return toast('Введите текст');
+  const btn = $('#nSend'); btn.disabled = true;
+  try {
+    if (toAll) {
+      await new Promise(res => dialog({title: 'Отправить всем?', text: 'Сообщение от ArcherGram получат все пользователи.', ok: 'Отправить', onOk: async () => {
+        try { const r = await api('broadcast', {title, text}); toast(`Отправляется: ${fmt(r.recipients)} получателей`); $('#nText').value = ''; $('#nTitle').value = ''; } catch (e) { toast(e.message); }
+        res();
+      }}));
+    } else {
+      const q = $('#toUser').value.trim(); if (!q) { toast('Укажите получателя'); return; }
+      const list = await api('users?q=' + encodeURIComponent(q));
+      const u = list.find(x => String(x.id) === q || ('@' + x.username).toLowerCase() === q.toLowerCase() || x.username.toLowerCase() === q.toLowerCase() || x.phone === q.replace(/\D/g, '')) || (list.length === 1 ? list[0] : null);
+      if (!u) { toast(list.length ? 'Найдено несколько, уточните' : 'Пользователь не найден'); return; }
+      await api(`user/${u.id}/notify`, {title, text}); toast('Отправлено: ' + name(u)); $('#nText').value = ''; $('#nTitle').value = '';
+    }
+    loadService();
+  } finally { btn.disabled = false; }
+};
+
+async function loadAppeals() {
+  try {
+    const list = await api('appeals');
+    renderAppeals(list);
+  } catch (e) { toast(e.message); }
+}
+function renderAppeals(list) {
+  const n = list.filter(a => a.status === 'new').length;
+  $('#apCnt').textContent = n ? `(${n})` : '';
+  const st = {new: ['новая', 'var(--gold)'], accepted: ['восстановлен', 'var(--green)'], rejected: ['отклонена', 'var(--red)']};
+  $('#appeals').innerHTML = list.length ? `<div class="sec">${list.map(a => `<div class="cell noicon" style="cursor:default;align-items:flex-start"><div class="tx">
+      <div style="display:flex;gap:8px;align-items:center"><b style="font-weight:500">+${esc(a.phone)}</b>${a.name.trim() ? `<span style="color:var(--sub)">${esc(a.name)}</span>` : ''}<span class="tag" style="color:${st[a.status][1]}">${st[a.status][0]}</span></div>
+      ${a.reason ? `<div class="s">Причина блокировки: ${esc(a.reason)}</div>` : ''}
+      <div style="margin:6px 0;white-space:pre-wrap">${esc(a.text)}</div>
+      <div class="s">${a.contact ? 'Связь: ' + esc(a.contact) + ' · ' : ''}${new Date(a.created * 1000).toLocaleString('ru-RU')}</div>
+      ${a.status === 'new' ? `<div style="display:flex;gap:8px;margin-top:8px"><button class="tb" data-ap="${a.id}" data-ok="1">Восстановить</button><button class="tb red" data-ap="${a.id}" data-ok="0">Отклонить</button></div>` : ''}
+    </div></div>`).join('')}</div>` : '<div class="empty">Жалоб нет</div>';
+}
+$('#appeals').addEventListener('click', async e => {
+  const b = e.target.closest('[data-ap]'); if (!b) return;
+  try { renderAppeals(await api(`appeal/${b.dataset.ap}/${b.dataset.ok === '1' ? 'accept' : 'reject'}`, {})); toast(b.dataset.ok === '1' ? 'Аккаунт восстановлен' : 'Жалоба отклонена'); loadUsers(); } catch (err) { toast(err.message); }
+});
+
+async function loadStats() {
+  try { const s = await api('stats'); $('#sUsers').textContent = fmt(s.users); $('#sGifts').textContent = fmt(s.gifts); $('#sUnique').textContent = fmt(s.unique); $('#sDeleted').textContent = fmt(s.deleted); } catch (e) { toast(e.message); }
+}
+
+(async () => {
+  try { const m = await api('me'); BADGES = m.badges || []; LEVELS = m.levels || []; const me = m.me || {}; const c = AV[(me.id || 0) % AV.length]; $('#me').innerHTML = `<div class="av" style="width:34px;height:34px;font-size:15px;background:linear-gradient(${c[0]},${c[1]})">${esc((name(me)[0] || 'A').toUpperCase())}</div>`; $('#me').title = name(me); } catch (e) { toast(e.message); }
+  loadUsers();
+  api('appeals').then(l => { const n = l.filter(a => a.status === 'new').length; $('#apCnt').textContent = n ? `(${n})` : ''; }).catch(() => {});
+})();
+</script>
+</body>
+</html>

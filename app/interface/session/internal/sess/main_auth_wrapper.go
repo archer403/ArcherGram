@@ -326,6 +326,7 @@ func (m *MainAuthWrapper) getClient() *authsession.ClientSession {
 }
 
 func (m *MainAuthWrapper) onUpdateLayer(ctx context.Context, layer int32) {
+	layer = archerClampLayer(layer)
 	if layer == 0 || m.Layer() == layer {
 		return
 	}
@@ -489,7 +490,7 @@ func (m *MainAuthWrapper) onSetMainUpdatesSession(ctx context.Context, sess *ses
 }
 
 func (m *MainAuthWrapper) Layer() int32 {
-	return m.getClient().GetLayer()
+	return archerClampLayer(m.getClient().GetLayer())
 }
 
 func (m *MainAuthWrapper) ApiId() int32 {
@@ -1116,4 +1117,15 @@ func doRpcRequest(ctx context.Context, dao *dao.Dao, md *metadata.RpcMetadata, r
 	}
 
 	request.rpcResult = reply
+}
+
+// ArcherGram: the server knows the schema up to layer 230. Newer clients (Telegram 13.x, layer 233) get
+// layer-230 objects, which they still parse; for an unknown layer the encoder would write nothing.
+const archerMaxLayer int32 = 230
+
+func archerClampLayer(layer int32) int32 {
+	if layer > archerMaxLayer {
+		return archerMaxLayer
+	}
+	return layer
 }

@@ -20,13 +20,18 @@ package core
 
 import (
 	"github.com/teamgram/proto/mtproto"
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 )
 
 // HelpGetAppUpdate
 // help.getAppUpdate#522d5a7d source:string = help.AppUpdate;
 func (c *ConfigurationCore) HelpGetAppUpdate(in *mtproto.TLHelpGetAppUpdate) (*mtproto.Help_AppUpdate, error) {
-	// TODO: not impl
-	c.Logger.Errorf("help.getAppUpdate blocked, License key from https://teamgram.net required to unlock enterprise features.")
+	// ArcherGram: the update published by the owner (APK on our own server)
+	if apphook.GetAppUpdate != nil {
+		if r, err := apphook.GetAppUpdate(c.ctx); err == nil && r != nil {
+			return r, nil
+		}
+	}
 
 	rValue := mtproto.MakeTLHelpNoAppUpdate(nil).To_Help_AppUpdate()
 

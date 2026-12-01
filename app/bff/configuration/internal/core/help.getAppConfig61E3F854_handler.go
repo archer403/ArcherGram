@@ -19,7 +19,10 @@
 package core
 
 import (
+	"time"
+
 	"github.com/teamgram/proto/mtproto"
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 )
 
 // HelpGetAppConfig61E3F854
@@ -43,17 +46,32 @@ func (c *ConfigurationCore) HelpGetAppConfig61E3F854(in *mtproto.TLHelpGetAppCon
 		}).To_JSONObjectValue()
 	}
 
-	return mtproto.MakeTLHelpAppConfig(&mtproto.Help_AppConfig{
-		Hash: 1,
-		Config: mtproto.MakeTLJsonObject(&mtproto.JSONValue{
-			Value_VECTORJSONOBJECTVALUE: []*mtproto.JSONObjectValue{
+	values := []*mtproto.JSONObjectValue{
 				b("stargifts_blocked", false),
 				b("stars_gifts_enabled", true),
 				b("stars_purchase_blocked", false),
 				n("stargifts_message_length_max", 255),
 				n("stargifts_convert_period_max", 7776000),
 				n("stargifts_pinned_to_top_limit", 6),
-			},
+				n("inapp_update_check_delay", 600),
+	}
+	if apphook.AppConfigExtra != nil && c.MD != nil {
+		for k, v := range apphook.AppConfigExtra(c.ctx, c.MD.UserId) {
+			switch x := v.(type) {
+			case string:
+				values = append(values, mtproto.MakeTLJsonObjectValue(&mtproto.JSONObjectValue{
+					Key:   k,
+					Value: mtproto.MakeTLJsonString(&mtproto.JSONValue{Value_STRING: x}).To_JSONValue(),
+				}).To_JSONObjectValue())
+			case float64:
+				values = append(values, n(k, x))
+			}
+		}
+	}
+	return mtproto.MakeTLHelpAppConfig(&mtproto.Help_AppConfig{
+		Hash: int32(time.Now().Unix() / 3600), // changes hourly: the admin link inside is refreshed
+		Config: mtproto.MakeTLJsonObject(&mtproto.JSONValue{
+			Value_VECTORJSONOBJECTVALUE: values,
 		}).To_JSONValue(),
 	}).To_Help_AppConfig(), nil
 }
