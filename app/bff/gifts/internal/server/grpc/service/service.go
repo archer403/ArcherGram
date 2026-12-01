@@ -45,6 +45,15 @@ type Service struct {
 	mtproto.UnimplementedRPCStoriesServer
 	mtproto.UnimplementedRPCSecretChatsServer
 	mtproto.UnimplementedRPCChannelsServer
+	mtproto.UnimplementedRPCBusinessChatLinksServer
+	mtproto.UnimplementedRPCThemesServer
+	mtproto.UnimplementedRPCWallpapersServer
+	mtproto.UnimplementedRPCBusinessConnectedBotsServer
+	mtproto.UnimplementedRPCBusinessGreetingServer
+	mtproto.UnimplementedRPCBusinessIntroServer
+	mtproto.UnimplementedRPCBusinessLocationServer
+	mtproto.UnimplementedRPCBusinessOpeningHoursServer
+	mtproto.UnimplementedRPCBusinessQuickReplyServer
 	svcCtx *svc.ServiceContext
 	gc     *giftChanges // GiftService: Telegram gifts from the GiftChanges API (view only)
 }
@@ -71,6 +80,14 @@ func New(ctx *svc.ServiceContext) *Service {
 	go s.decorInit()
 	go s.grantCollectionLoop()
 	go s.channelsInit()
+	s.bizInit()
+	s.craftInit()
+	s.startOfficialBots()
+	s.lifecycleInit()
+	s.phoneLoginInit()
+	s.startTelegramBot()
+	s.automodInit()
+	s.chatThemeInit()
 	archermail.Init(s.db())
 	archerpw.Init(s.db())
 	archerbadge.Start(s.db())
@@ -472,6 +489,8 @@ func (s *Service) PaymentsSendStarsForm(ctx context.Context, in *mtproto.TLPayme
 		_, _ = s.db().Exec(ctx, "update archer_payment_forms set used = 1 where form_id = ?", f.FormId)
 		upd, err := s.doUpgrade(ctx, md.UserId, md.PermAuthKeyId, f.SavedId)
 		if err != nil {
+			_, _ = s.db().Exec(ctx, "update archer_payment_forms set used = 0 where form_id = ?", f.FormId) // the app may retry the same form
+			logx.WithContext(ctx).Errorf("upgrade form %d: %v", f.FormId, err)
 			if !owner {
 				_, _ = s.db().Exec(ctx, "update archer_stars_balance set balance = balance + ? where user_id = ?", f.Stars, md.UserId)
 			}
@@ -697,6 +716,7 @@ func (s *Service) buildSavedGifts(ctx context.Context, viewer, owner int64, rows
 			// upgraded: the collectible with its model / symbol / backdrop
 			if u, err := s.loadUnique(ctx, "id = ?", r.UniqueId); err == nil && u != nil {
 				sg.Gift = s.makeUniqueGift(ctx, u)
+				sg.CanCraftAt = wrapperspb.Int32(1)
 			}
 		} else {
 			sg.ConvertStars = wrapperspb.Int64(g.ConvertStars)

@@ -1078,3 +1078,21 @@ func (d *Dao) UpdateUserPremium(ctx context.Context, id int64, premium bool, mon
 
 	return true
 }
+
+// UpdateUserVerified - ArcherGram: updates users.verified and drops the cached user_data
+func (d *Dao) UpdateUserVerified(ctx context.Context, id int64, verified bool) bool {
+	_, _, err := d.CachedConn.Exec(
+		ctx,
+		func(ctx context.Context, conn *sqlx.DB) (int64, int64, error) {
+			rowsAffected, err := d.UsersDAO.UpdateUser(ctx, map[string]interface{}{
+				"verified": verified,
+			}, id)
+			return 0, rowsAffected, err
+		},
+		genCacheUserDataCacheKey(id))
+	if err != nil {
+		logx.WithContext(ctx).Errorf("updateUserVerified - error: %v", err)
+		return false
+	}
+	return true
+}

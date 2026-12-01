@@ -73,8 +73,28 @@ func (m *archerGramVerifyCode) post(ctx context.Context, url string, body map[st
 
 // SendSmsVerifyCode asks the ArcherGram bot to send the code. The phone number is returned as extraData,
 // so that VerifySmsCode knows which number to check.
+// LocalSend / LocalVerify - the numbers and the login codes are kept by this server itself (bff gifts, the codes go
+// through @ArcherGrambot); set at start, they replace the old HTTP API of the xenvora.ru backend (removed 2026-11-18).
+// detail is "" on success or an error name: PHONE_NOT_FOUND, FLOOD_WAIT_30, PHONE_CODE_INVALID, PHONE_CODE_EXPIRED...
+var (
+	LocalSend   func(ctx context.Context, phone string) (detail string)
+	LocalVerify func(ctx context.Context, phone, code string) (owner bool, detail string)
+)
+
 func (m *archerGramVerifyCode) SendSmsVerifyCode(ctx context.Context, phoneNumber, code, codeHash string) (string, error) {
 	phone := digits(phoneNumber)
+	if LocalSend != nil {
+		switch d := LocalSend(ctx, "+"+phone); {
+		case d == "":
+			return phone, nil
+		case d == "PHONE_NOT_FOUND":
+			return "", mtproto.ErrPhoneNumberInvalid
+		case strings.HasPrefix(d, "FLOOD_WAIT"):
+			return "", mtproto.NewErrFloodWaitX(30)
+		default:
+			return "", fmt.Errorf("archergram send code: %s", d)
+		}
+	}
 	status, body, err := m.post(ctx, m.sendURL, map[string]string{"phone": "+" + phone})
 	if err != nil {
 		return "", mtproto.ErrInternalServerError
@@ -107,6 +127,20 @@ func (m *archerGramVerifyCode) VerifySmsCode(ctx context.Context, codeHash, code
 	}
 	if emailCode != "" && strings.TrimSpace(code) == emailCode {
 		return nil
+	}
+	if LocalVerify != nil {
+		owner, d := LocalVerify(ctx, "+"+phone, code)
+		switch d {
+		case "":
+			if owner && m.db != nil {
+				_, _ = m.db.Exec(ctx, "insert ignore into archer_owner_phones(phone, created) values (?, ?)", phone, time.Now().Unix())
+			}
+			return nil
+		case "PHONE_CODE_EXPIRED":
+			return mtproto.ErrPhoneCodeExpired
+		default:
+			return mtproto.ErrPhoneCodeInvalid
+		}
 	}
 	status, body, err := m.post(ctx, m.verifyURL, map[string]string{"phone": "+" + phone, "code": code})
 	if err != nil {

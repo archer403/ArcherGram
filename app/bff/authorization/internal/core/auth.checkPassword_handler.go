@@ -3,6 +3,7 @@ package core
 import (
 	"github.com/teamgram/proto/mtproto"
 	"github.com/teamgram/teamgram-server/app/archerpw"
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
 	userpb "github.com/teamgram/teamgram-server/app/service/biz/user/user"
 )
 
@@ -15,6 +16,10 @@ func (c *AuthorizationCore) AuthCheckPassword(in *mtproto.TLAuthCheckPassword) (
 	}
 	if err := archerpw.Check(c.ctx, c.MD.UserId, in.GetPassword()); err != nil {
 		return nil, err
+	}
+	// like Telegram: the owner proved the password, a pending account reset is cancelled
+	if apphook.AccountResetCancel != nil {
+		apphook.AccountResetCancel(c.ctx, c.MD.UserId)
 	}
 	return c.archerLoginUser(c.MD.UserId)
 }

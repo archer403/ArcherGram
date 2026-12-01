@@ -20,13 +20,39 @@ package core
 
 import (
 	"github.com/teamgram/proto/mtproto"
+	"github.com/teamgram/teamgram-server/app/archerpw"
+	"github.com/teamgram/teamgram-server/app/messenger/sync/sync"
+	"github.com/teamgram/teamgram-server/app/service/authsession/authsession"
 )
 
 // AuthResetAuthorizations
 // auth.resetAuthorizations#9fab0d1a = Bool;
+// ArcherGram: "Terminate all other sessions", like Telegram: not from a session that logged in less than 24 hours ago
 func (c *AuthorizationCore) AuthResetAuthorizations(in *mtproto.TLAuthResetAuthorizations) (*mtproto.Bool, error) {
-	// TODO: not impl
-	c.Logger.Errorf("auth.resetAuthorizations blocked, License key from https://teamgram.net required to unlock enterprise features.")
-
-	return nil, mtproto.ErrEnterpriseIsBlocked
+	if c.MD == nil || c.MD.UserId == 0 {
+		return nil, mtproto.ErrAuthKeyUnregistered
+	}
+	if err := archerpw.FreshResetError(c.ctx, c.MD.UserId, c.MD.PermAuthKeyId); err != nil {
+		return nil, err
+	}
+	keys, err := c.svcCtx.Dao.AuthsessionClient.AuthsessionResetAuthorization(c.ctx, &authsession.TLAuthsessionResetAuthorization{
+		UserId:    c.MD.UserId,
+		AuthKeyId: c.MD.PermAuthKeyId,
+		Hash:      0,
+	})
+	if err != nil {
+		c.Logger.Errorf("auth.resetAuthorizations - error: %v", err)
+		return nil, err
+	}
+	for _, id := range keys.GetDatas() {
+		_, _ = c.svcCtx.Dao.SyncClient.SyncUpdatesMe(c.ctx, &sync.TLSyncUpdatesMe{
+			UserId:        c.MD.UserId,
+			PermAuthKeyId: id,
+			Updates: mtproto.MakeTLUpdateAccountResetAuthorization(&mtproto.Updates{
+				UserId:    c.MD.UserId,
+				AuthKeyId: id,
+			}).To_Updates(),
+		})
+	}
+	return mtproto.BoolTrue, nil
 }

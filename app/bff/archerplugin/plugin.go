@@ -74,7 +74,9 @@ func (p *Plugin) refresh() {
 	}
 	_ = p.db.QueryRowsPartial(ctx, &fr, "select user_id id from archer_frozen where until_date > unix_timestamp()")
 	_ = p.db.QueryRowsPartial(ctx, &sp,
-		"select u.id from users u join archer_owner_phones o on o.phone = u.phone where u.phone not in (select phone from archer_owner_excluded)")
+		// like Telegram: a frozen account may write only to @SpamBot (the appeal) and to the support account
+		"select peer_id id from username where username = 'SpamBot' and peer_type = 2"+
+			" union select id from users where support = 1 and id <> 777000")
 	_ = p.db.QueryRowsPartial(ctx, &bn, "select user_id id from archer_bans where user_id > 0")
 	f, s, b := map[int64]bool{}, map[int64]bool{}, map[int64]bool{}
 	for _, v := range bn {
@@ -99,6 +101,14 @@ var frozenBlocked = map[string]bool{
 	"messages_sendScreenshotNotification": true, "phone_requestCall": true, "payments_sendStarsForm": true,
 	"stories_sendStory": true, "messages_sendQuickReplyMessages": true, "channels_inviteToChannel": true,
 	"messages_addChatUser": true, "contacts_addContact": true,
+	// like Telegram: a frozen account is read-only - no joining, no profile changes, no paying
+	"channels_joinChannel": true, "messages_importChatInvite": true, "contacts_importContacts": true,
+	"account_updateProfile": true, "account_updateUsername": true, "account_updateBirthday": true,
+	"account_updateEmojiStatus": true, "account_updateColor": true, "account_updatePersonalChannel": true,
+	"photos_uploadProfilePhoto": true, "photos_updateProfilePhoto": true, "channels_updateUsername": true,
+	"channels_editTitle": true, "channels_editPhoto": true, "messages_editChatTitle": true, "messages_editChatPhoto": true,
+	"messages_sendPaidReaction": true, "payments_sendPaymentForm": true, "stories_sendReaction": true,
+	"messages_sendVote": true, "channels_createForumTopic": true,
 }
 
 var errFrozen = status.Error(420, "FROZEN_METHOD_INVALID")

@@ -52,9 +52,7 @@ func (s *Service) appConfigFor(ctx context.Context, userId int64) map[string]int
 	if err := s.db().QueryRowPartial(ctx, &f, "select since_date, until_date from archer_frozen where user_id = ? and until_date > unix_timestamp() limit 1", userId); err == nil {
 		out["freeze_since_date"] = float64(f.Since)
 		out["freeze_until_date"] = float64(f.Until)
-		if u := s.supportUsername(ctx); u != "" {
-			out["freeze_appeal_url"] = "https://t.me/" + u
-		}
+		out["freeze_appeal_url"] = "https://t.me/SpamBot" // like Telegram: the appeal goes through @SpamBot
 	}
 	return out
 }
@@ -97,50 +95,40 @@ func (s *Service) banUser(ctx context.Context, adminId, uid int64, reason string
 		u.Phone, uid, reason, adminId, time.Now().Unix()); err != nil {
 		return err
 	}
-	if _, err := s.db().Exec(ctx, "update users set deleted = 1, delete_reason = ? where id = ?", "archergram ban", uid); err != nil {
+	// like Telegram: the account is deleted ("Deleted Account") and the number cannot sign up again
+	if err := s.deleteAccountNow(ctx, uid, "archergram ban: "+reason); err != nil {
 		return err
 	}
-	// like Telegram: "Deleted account" with the spinning snowflake and "account frozen"
-	for _, b := range s.ensureBadges(ctx) {
-		if b.Key == "frozen_spin" {
-			_, _ = s.db().Exec(ctx, "replace into archer_user_badge(user_id, icon, text, badge_key) values (?, ?, ?, 'frozen')", uid, b.DocId, "Аккаунт заморожен")
-		}
-	}
-	s.flushUser(ctx, uid)
-	s.kickUser(ctx, uid)
 	return nil
 }
 
 func (s *Service) unbanUser(ctx context.Context, uid int64) error {
 	_, _ = s.db().Exec(ctx, "delete from archer_bans where user_id = ?", uid)
 	_, _ = s.db().Exec(ctx, "update archer_appeals set status = 'accepted' where user_id = ? and status = 'new'", uid)
-	_, _ = s.db().Exec(ctx, "delete from archer_user_badge where user_id = ? and badge_key = 'frozen' and user_id not in (select user_id from archer_frozen where until_date > unix_timestamp())", uid)
-	if _, err := s.db().Exec(ctx, "update users set deleted = 0, delete_reason = '' where id = ?", uid); err != nil {
-		return err
-	}
-	s.flushUser(ctx, uid)
-	return nil
+	return s.restoreAccount(ctx, uid)
 }
 
-// freezeUser - days <= 0: until unfrozen by the admin
+// freezeUser - like Telegram: read-only with an appeal deadline (days <= 0: 30 days); without a successful appeal
+// the account is deleted on the deadline. The freeze is shown only to the user himself (help.getAppConfig freeze_*).
 func (s *Service) freezeUser(ctx context.Context, uid int64, on bool, days int64) error {
 	if !on {
 		_, _ = s.db().Exec(ctx, "delete from archer_frozen where user_id = ?", uid)
-		_, _ = s.db().Exec(ctx, "delete from archer_user_badge where user_id = ? and badge_key = 'frozen'", uid)
+		_, _ = s.db().Exec(ctx, "delete from archer_mod_strikes where user_id = ?", uid) // a clean slate after the appeal
+		s.clearSnowflake(ctx, uid, "frozen")
+		s.pushConfig(ctx, uid)
+		s.pushUserChanged(ctx, uid)
 		return nil
 	}
-	until := int64(frozenForever)
-	if days > 0 {
-		until = time.Now().Unix() + days*86400
+	if days <= 0 {
+		days = freezeDefaultDays
 	}
+	until := time.Now().Unix() + days*86400
 	if _, err := s.db().Exec(ctx, "replace into archer_frozen(user_id, since_date, until_date) values (?, ?, ?)", uid, time.Now().Unix(), until); err != nil {
 		return err
 	}
-	for _, b := range s.ensureBadges(ctx) {
-		if b.Key == "frozen_spin" {
-			_, _ = s.db().Exec(ctx, "replace into archer_user_badge(user_id, icon, text, badge_key) values (?, ?, ?, 'frozen')", uid, b.DocId, "Аккаунт заморожен")
-		}
-	}
+	s.setSnowflake(ctx, uid, "frozen", "Аккаунт заморожен")
+	s.pushConfig(ctx, uid) // the phone shows the freeze at once
+	s.pushUserChanged(ctx, uid)
 	return nil
 }
 
@@ -160,6 +148,23 @@ textarea{min-height:120px;resize:vertical}button{width:100%;border:0;border-radi
 func (s *Service) appealHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	ctx := r.Context()
+	// ?format=json: the native appeal screen of the app (the login screen of a banned number)
+	asJSON := r.URL.Query().Get("format") == "json"
+	reply := func(ok bool, title, text string) {
+		if asJSON {
+			jsonOut(w, 200, map[string]interface{}{"ok": ok, "title": title, "text": text})
+			return
+		}
+		cls := ""
+		if ok {
+			cls = " class='ok'"
+		}
+		back := ""
+		if !ok {
+			back = "<button onclick='history.back()'>Назад</button>"
+		}
+		writeAppeal(w, "<h1"+cls+">"+html.EscapeString(title)+"</h1><p>"+html.EscapeString(text)+"</p>"+back)
+	}
 	if r.Method == http.MethodPost {
 		_ = r.ParseForm()
 		phone := strings.Map(func(c rune) rune {
@@ -171,7 +176,7 @@ func (s *Service) appealHandler(w http.ResponseWriter, r *http.Request) {
 		text := strings.TrimSpace(r.PostForm.Get("text"))
 		contact := strings.TrimSpace(r.PostForm.Get("contact"))
 		if len(phone) < 6 || len(phone) > 15 || text == "" || len([]rune(text)) > 2000 || len([]rune(contact)) > 100 {
-			writeAppeal(w, "<h1>Ошибка</h1><p>Укажите номер и текст обращения (до 2000 символов).</p><button onclick='history.back()'>Назад</button>")
+			reply(false, "Ошибка", "Укажите номер и текст обращения (до 2000 символов).")
 			return
 		}
 		var cnt struct {
@@ -179,7 +184,7 @@ func (s *Service) appealHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = s.db().QueryRowPartial(ctx, &cnt, "select count(*) c from archer_appeals where phone = ? and created > unix_timestamp() - 86400", phone)
 		if cnt.C >= 3 {
-			writeAppeal(w, "<h1>Обращение уже отправлено</h1><p>Можно отправить не больше 3 обращений в сутки. Дождитесь ответа администратора.</p>")
+			reply(false, "Обращение уже отправлено", "Можно отправить не больше 3 обращений в сутки. Дождитесь ответа администратора.")
 			return
 		}
 		var b struct {
@@ -188,7 +193,21 @@ func (s *Service) appealHandler(w http.ResponseWriter, r *http.Request) {
 		_ = s.db().QueryRowPartial(ctx, &b, "select user_id from archer_bans where phone = ? limit 1", phone)
 		_, _ = s.db().Exec(ctx, "insert into archer_appeals(phone, user_id, text, contact, status, created) values (?, ?, ?, ?, 'new', ?)",
 			phone, b.UserId, text, contact, time.Now().Unix())
-		writeAppeal(w, "<h1 class='ok'>Обращение отправлено</h1><p>Администратор ArcherGram рассмотрит его. Если аккаунт восстановят, вы сможете снова войти по этому номеру.</p>")
+		// the owners see it at once in @SpamBot, with the buttons
+		if bot := s.spamBotId(ctx); bot != 0 {
+			for _, o := range s.ownerIds(ctx) {
+				msg := fmt.Sprintf("Обжалование блокировки номера +%s (ID %d):\n%s", phone, b.UserId, text)
+				if contact != "" {
+					msg += "\nКонтакт: " + contact
+				}
+				var mk *mtproto.ReplyMarkup
+				if b.UserId != 0 {
+					mk = inlineMarkup([][]kbBtn{{cb("Восстановить", fmt.Sprintf("unfreeze:%d", b.UserId)).with("success", iconOk), cb("Отклонить", fmt.Sprintf("deny:%d", b.UserId)).with("danger", iconCross)}})
+				}
+				s.botSend(ctx, bot, o, msg, nil, mk)
+			}
+		}
+		reply(true, "Обращение отправлено", "Администратор ArcherGram рассмотрит его. Если аккаунт восстановят, вы сможете снова войти по этому номеру.")
 		return
 	}
 	phone := html.EscapeString(r.URL.Query().Get("phone"))

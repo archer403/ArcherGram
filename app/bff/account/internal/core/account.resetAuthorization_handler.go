@@ -20,6 +20,7 @@ package core
 
 import (
 	"github.com/teamgram/proto/mtproto"
+	"github.com/teamgram/teamgram-server/app/archerpw"
 	"github.com/teamgram/teamgram-server/app/messenger/sync/sync"
 	"github.com/teamgram/teamgram-server/app/service/authsession/authsession"
 )
@@ -27,6 +28,10 @@ import (
 // AccountResetAuthorization
 // account.resetAuthorization#df77f3bc hash:long = Bool;
 func (c *AccountCore) AccountResetAuthorization(in *mtproto.TLAccountResetAuthorization) (*mtproto.Bool, error) {
+	// ArcherGram: like Telegram, a new session cannot terminate the other ones for 24 hours
+	if err := archerpw.FreshResetError(c.ctx, c.MD.UserId, c.MD.PermAuthKeyId); err != nil {
+		return nil, err
+	}
 	if in.Hash == 0 {
 		c.Logger.Errorf("account.resetAuthorization#df77f3bc - hash is 0")
 		return mtproto.BoolFalse, nil

@@ -9,6 +9,7 @@ import (
 
 	"github.com/teamgram/proto/mtproto"
 	"github.com/teamgram/teamgram-server/app/archermail"
+	"github.com/teamgram/teamgram-server/app/archerpw"
 )
 
 // AccountSendVerifyEmailCode
@@ -19,6 +20,12 @@ func (c *AuthorizationCore) AccountSendVerifyEmailCode(in *mtproto.TLAccountSend
 	}
 	if !archermail.Enabled() {
 		return nil, status.Error(mtproto.ErrBadRequest, "EMAIL_NOT_ALLOWED")
+	}
+	// ArcherGram: a new session cannot change the login email for 7 days
+	if c.MD != nil && c.MD.UserId != 0 && in.GetPurpose().GetPredicateName() == mtproto.Predicate_emailVerifyPurposeLoginChange {
+		if err := archerpw.FreshPasswordError(c.ctx, c.MD.UserId, c.MD.PermAuthKeyId); err != nil {
+			return nil, err
+		}
 	}
 	email := strings.ToLower(strings.TrimSpace(in.GetEmail()))
 	if !archermail.Valid(email) {

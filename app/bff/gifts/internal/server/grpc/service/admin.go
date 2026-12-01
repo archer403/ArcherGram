@@ -102,6 +102,7 @@ func (s *Service) startAdmin() {
 	mux.HandleFunc("/decor/u", s.decorUsers)
 	mux.HandleFunc("/decor/f/", s.decorFile)
 	mux.HandleFunc("/decor/template.png", s.decorTemplate)
+	mux.HandleFunc("/decor/cover", s.coverAPI)
 	mux.HandleFunc("/market/api/", s.marketAPI)
 	mux.HandleFunc("/market/", s.marketPage)
 	mux.HandleFunc("/api/", s.adminAPI)
@@ -145,11 +146,15 @@ func (s *Service) startAdmin() {
 }
 
 func (s *Service) adminUser(r *http.Request) (int64, bool) {
-	c, err := r.Cookie(adminCookie)
-	if err != nil {
-		return 0, false
+	tok := r.URL.Query().Get("t") // the native admin screen of the app signs requests with its token
+	if tok == "" {
+		c, err := r.Cookie(adminCookie)
+		if err != nil {
+			return 0, false
+		}
+		tok = c.Value
 	}
-	uid, ok := adminVerify(c.Value)
+	uid, ok := adminVerify(tok)
 	if !ok || !s.isOwner(r.Context(), uid) {
 		return 0, false
 	}

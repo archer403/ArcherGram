@@ -149,6 +149,7 @@ func (s *Service) channelChat(ctx context.Context, c *channelDO, viewer int64) *
 	if c.Username != "" {
 		ch.Username = wrapperspb.String(c.Username)
 	}
+	ch.Verified = s.channelVerified(ctx, c.Id)
 	if m != nil && m.Role == "creator" {
 		ch.Creator = true
 		ch.AdminRights = fullAdminRights()

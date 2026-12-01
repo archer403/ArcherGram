@@ -19,77 +19,42 @@
 package core
 
 import (
+	"fmt"
+
 	"github.com/teamgram/proto/mtproto"
-	"github.com/teamgram/teamgram-server/app/messenger/sync/sync"
-	"github.com/teamgram/teamgram-server/app/service/authsession/authsession"
-	"github.com/teamgram/teamgram-server/app/service/biz/user/user"
+	"github.com/teamgram/teamgram-server/app/archerpw"
+	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
+	"google.golang.org/grpc/status"
 )
 
 // AccountDeleteAccount
-// account.deleteAccount#418d4e0b reason:string = Bool;
+// account.deleteAccount#a2c0cf74 flags:# reason:string password:flags.0?InputCheckPasswordSRP = Bool;
+// ArcherGram, like Telegram (core.telegram.org/api/account-deletion):
+//   - no cloud password, or the right one: the account is deleted at once;
+//   - a cloud password but none given ("forgot password" -> reset): the deletion waits a week (2FA_CONFIRM_WAIT_<sec>),
+//     after the week the same call deletes the account; logging in with the password cancels the wait.
 func (c *AccountCore) AccountDeleteAccount(in *mtproto.TLAccountDeleteAccount) (*mtproto.Bool, error) {
-	me, err := c.svcCtx.Dao.UserClient.UserGetUserDataById(c.ctx, &user.TLUserGetUserDataById{
-		UserId: c.MD.UserId,
-	})
-	if err != nil {
-		c.Logger.Errorf("account.deleteAccount - error: %v", err)
-		return nil, err
+	uid := c.MD.UserId
+	if uid == 0 {
+		return nil, mtproto.ErrAuthKeyUnregistered
 	}
-
-	if me.Username != "" {
-		_, err = c.svcCtx.Dao.UserClient.UserDeleteUsername(c.ctx, &user.TLUserDeleteUsername{
-			Username: me.Username,
-		})
-		if err != nil {
-			c.Logger.Errorf("account.deleteAccount - error: %v", err)
-			return nil, err
+	if archerpw.Has(c.ctx, uid) {
+		if pw := in.GetPassword(); pw != nil && pw.GetPredicateName() == mtproto.Predicate_inputCheckPasswordSRP {
+			if err := archerpw.Check(c.ctx, uid, pw); err != nil {
+				return nil, err
+			}
+		} else if apphook.AccountResetWait != nil {
+			if left := apphook.AccountResetWait(c.ctx, uid); left > 0 {
+				return nil, status.Error(420, fmt.Sprintf("2FA_CONFIRM_WAIT_%d", left))
+			}
 		}
 	}
-
-	// TODO(@benqi): 1. Clear account data 2. Kickoff other client
-	_, err = c.svcCtx.UserClient.UserDeleteUser(c.ctx, &user.TLUserDeleteUser{
-		UserId: c.MD.UserId,
-		Reason: in.Reason,
-		Phone:  me.Phone,
-	})
-	if err != nil {
+	if apphook.DeleteAccount == nil {
+		return nil, mtproto.ErrInternalServerError
+	}
+	if err := apphook.DeleteAccount(c.ctx, uid, in.GetReason()); err != nil {
 		c.Logger.Errorf("account.deleteAccount - error: %v", err)
-		return nil, err
+		return nil, mtproto.ErrInternalServerError
 	}
-
-	// s.AuthSessionRpcClient
-	tKeyIdList, err := c.svcCtx.Dao.AuthsessionClient.AuthsessionResetAuthorization(c.ctx, &authsession.TLAuthsessionResetAuthorization{
-		UserId:    c.MD.UserId,
-		AuthKeyId: 0,
-		Hash:      0,
-	})
-	if err != nil {
-		c.Logger.Errorf("account.resetAuthorization#df77f3bc - error: %v", err)
-		return nil, err
-	}
-
-	for _, id := range tKeyIdList.Datas {
-		// notify kill session
-		upds := mtproto.MakeTLUpdateAccountResetAuthorization(&mtproto.Updates{
-			UserId:    c.MD.UserId,
-			AuthKeyId: id,
-		}).To_Updates()
-		_, _ = c.svcCtx.Dao.SyncClient.SyncUpdatesMe(
-			c.ctx,
-			&sync.TLSyncUpdatesMe{
-				UserId:        c.MD.UserId,
-				PermAuthKeyId: id,
-				ServerId:      nil,
-				AuthKeyId:     nil,
-				SessionId:     nil,
-				Updates:       upds,
-			})
-	}
-
-	_, _ = c.svcCtx.Dao.AuthsessionClient.AuthsessionUnbindAuthKeyUser(c.ctx, &authsession.TLAuthsessionUnbindAuthKeyUser{
-		AuthKeyId: 0,
-		UserId:    c.MD.UserId,
-	})
-
 	return mtproto.BoolTrue, nil
 }

@@ -29,6 +29,11 @@ func (s *Service) savedGiftId(ctx context.Context, owner int64, in *mtproto.Inpu
 				return 0
 			}
 			return r.Id
+		case mtproto.Predicate_inputSavedStarGiftSlug:
+			if err := s.db().QueryRowPartial(ctx, &r, "select s.id from archer_saved_gifts s join archer_unique_gifts u on u.id = s.unique_id where u.slug = ? and s.owner_id = ? limit 1", in.GetSlug(), owner); err != nil {
+				return 0
+			}
+			return r.Id
 		case mtproto.Predicate_inputSavedStarGiftUser:
 			msgId = in.GetMsgId()
 		}

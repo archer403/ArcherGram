@@ -189,6 +189,26 @@ func archerPaidStars(userId int64) *wrapperspb.Int64Value {
 	return nil
 }
 
+// ArcherFrozen - set by archerbadge: the account is frozen. Others see it as "Аккаунт заморожен" (the user himself
+// keeps his name: ToSelfUser does not use these)
+var ArcherFrozen func(userId int64) bool
+
+const archerFrozenName = "Аккаунт заморожен"
+
+func archerFirstName(m *ImmutableUser) *wrapperspb.StringValue {
+	if ArcherFrozen != nil && ArcherFrozen(m.Id()) {
+		return MakeFlagsString(archerFrozenName)
+	}
+	return MakeFlagsString(m.FirstName())
+}
+
+func archerLastName(m *ImmutableUser) *wrapperspb.StringValue {
+	if ArcherFrozen != nil && ArcherFrozen(m.Id()) {
+		return nil
+	}
+	return MakeFlagsString(m.LastName())
+}
+
 func archerBadgeIcon(userId int64) *wrapperspb.Int64Value {
 	if ArcherBadgeIcon != nil {
 		if v := ArcherBadgeIcon(userId); v != 0 {
@@ -203,7 +223,7 @@ func (m *ImmutableUser) ArcherCanEdit(viewerId int64) bool {
 	if m.IsBot() && m.User.Bot != nil && m.User.Bot.Creator != 0 {
 		return m.User.Bot.Creator == viewerId
 	}
-	if m.IsBot() || m.Id() == 777000 {
+	if m.IsBot() || m.Id() == 777000 || m.User.Support { // ArcherGram: the owner also runs the Volunteer Support account
 		return ArcherOwnerCheck != nil && ArcherOwnerCheck(viewerId)
 	}
 	return false
@@ -371,8 +391,8 @@ func (m *ImmutableUser) ToUnsafeUser(selfUser *ImmutableUser) *User {
 		BotHasMainApp:                m.BotHasMainApp(),
 		Id:                           m.Id(),
 		AccessHash:                   MakeFlagsInt64(m.AccessHash()),
-		FirstName:                    MakeFlagsString(m.FirstName()),
-		LastName:                     MakeFlagsString(m.LastName()),
+		FirstName:                    archerFirstName(m),
+		LastName:                     archerLastName(m),
 		Username:                     nil,
 		Phone:                        nil,
 		Photo:                        nil,
@@ -618,8 +638,8 @@ func (m *ImmutableUser) ToUser(selfUserId int64) *User {
 		BotBusiness:                  m.BotBusiness(),
 		BotHasMainApp:                m.BotHasMainApp(),
 		AccessHash:                   MakeFlagsInt64(m.AccessHash()),
-		FirstName:                    MakeFlagsString(m.FirstName()),
-		LastName:                     MakeFlagsString(m.LastName()),
+		FirstName:                    archerFirstName(m),
+		LastName:                     archerLastName(m),
 		Username:                     nil,
 		Phone:                        nil,
 		Photo:                        nil,

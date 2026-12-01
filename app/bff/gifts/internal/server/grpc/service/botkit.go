@@ -203,3 +203,19 @@ func (s *Service) MessagesGetBotCallbackAnswer(ctx context.Context, in *mtproto.
 	}
 	return mtproto.MakeTLMessagesBotCallbackAnswer(answer).To_Messages_BotCallbackAnswer(), nil
 }
+
+// replyKeyboard - the buttons under the input field (like @SpamBot of Telegram); nil rows hide the keyboard
+func replyKeyboard(rows ...[]string) *mtproto.ReplyMarkup {
+	if len(rows) == 0 {
+		return mtproto.MakeTLReplyKeyboardHide(&mtproto.ReplyMarkup{}).To_ReplyMarkup()
+	}
+	out := make([]*mtproto.KeyboardButtonRow, 0, len(rows))
+	for _, r := range rows {
+		btns := make([]*mtproto.KeyboardButton, 0, len(r))
+		for _, t := range r {
+			btns = append(btns, mtproto.MakeTLKeyboardButton(&mtproto.KeyboardButton{Text: t}).To_KeyboardButton())
+		}
+		out = append(out, mtproto.MakeTLKeyboardButtonRow(&mtproto.KeyboardButtonRow{Buttons: btns}).To_KeyboardButtonRow())
+	}
+	return mtproto.MakeTLReplyKeyboardMarkup(&mtproto.ReplyMarkup{Resize: true, SingleUse: true, Rows_VECTORKEYBOARDBUTTONROW: out}).To_ReplyMarkup()
+}

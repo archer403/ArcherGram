@@ -32,6 +32,9 @@ import (
 // MessagesSendMessage
 // messages.sendMessage#d9d75a4 flags:# no_webpage:flags.1?true silent:flags.5?true background:flags.6?true clear_draft:flags.7?true noforwards:flags.14?true peer:InputPeer reply_to_msg_id:flags.0?int message:string random_id:long reply_markup:flags.2?ReplyMarkup entities:flags.3?Vector<MessageEntity> schedule_date:flags.10?int send_as:flags.13?InputPeer = Updates;
 func (c *MessagesCore) MessagesSendMessage(in *mtproto.TLMessagesSendMessage) (*mtproto.Updates, error) {
+	if in.QuickReplyShortcut != nil && apphook.QuickReplySend != nil {
+		return apphook.QuickReplySend(c.ctx, c.MD.UserId, in)
+	}
 	if p := mtproto.FromInputPeer2(c.MD.UserId, in.Peer); p.IsChannel() && apphook.ChannelSendMessage != nil {
 		return apphook.ChannelSendMessage(c.ctx, in) // ArcherGram channels
 	}
@@ -240,6 +243,11 @@ func (c *MessagesCore) MessagesSendMessage(in *mtproto.TLMessagesSendMessage) (*
 		threading.GoSafe(func() {
 			c.doClearDraft(ctx, c.MD.UserId, c.MD.PermAuthKeyId, peer)
 		})
+	}
+
+	if peer.IsUser() && !peer.IsSelfUser(c.MD.UserId) && apphook.BusinessOnMessage != nil {
+		bctx, from, to := contextx.ValueOnlyFrom(c.ctx), c.MD.UserId, peer.PeerId
+		threading.GoSafe(func() { time.Sleep(700 * time.Millisecond); apphook.BusinessOnMessage(bctx, from, to) })
 	}
 
 	return rUpdate, nil

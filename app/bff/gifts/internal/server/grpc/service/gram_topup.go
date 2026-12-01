@@ -46,6 +46,10 @@ func (s *Service) gramRate(ctx context.Context) float64 {
 }
 
 func (s *Service) gramUser(r *http.Request) (int64, bool) {
+	// the native top-up screen of the app sends the token itself
+	if t := r.URL.Query().Get("t"); t != "" {
+		return adminVerify(t)
+	}
 	c, err := r.Cookie(gramCookie)
 	if err != nil {
 		return 0, false
@@ -85,6 +89,9 @@ func (s *Service) gramPage(w http.ResponseWriter, r *http.Request) {
 // gramAPI - /gram/api/*
 func (s *Service) gramAPI(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if s.gramWalletAPI(w, r, strings.TrimPrefix(r.URL.Path, "/gram/api/")) {
+		return
+	}
 	uid, ok := s.gramUser(r)
 	if !ok {
 		gramJSON(w, 401, map[string]string{"error": "login"})

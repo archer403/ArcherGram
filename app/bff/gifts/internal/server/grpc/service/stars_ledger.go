@@ -163,6 +163,9 @@ var badgeDevWhite []byte
 //go:embed badge_crown.json
 var badgeCrown []byte
 
+//go:embed badge_snowflake.json
+var badgeSnowflake []byte
+
 //go:embed badge_frozen.json
 var badgeFrozen []byte
 
@@ -198,6 +201,7 @@ var badgeDefs = []struct {
 	{"dev_white", "Разработчик (белый)", &badgeDevWhite},
 	{"crown", "Владелец (корона)", &badgeCrown},
 	{"frozen_spin", "Заморожен (снежинка)", &badgeFrozen},
+	{"snowflake", "Снежинка: заморожен / удалён", &badgeSnowflake},
 	{"owner_dev", "Владелец и разработчик", &badgeOwnerDev},
 	{"verified", "Verified", &badgeVerified},
 	{"official_bot", "Официальный бот", &badgeOfficialBot},

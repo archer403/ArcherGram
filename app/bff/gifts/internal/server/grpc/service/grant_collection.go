@@ -99,7 +99,7 @@ func (s *Service) grantCollection(ctx context.Context, uid int64, backdropName s
 		var cnt struct {
 			C int32 `db:"c"`
 		}
-		_ = s.db().QueryRowPartial(ctx, &cnt, "select count(*) c from archer_unique_gifts where gift_id = ?", g.Id)
+		_ = s.db().QueryRowPartial(ctx, &cnt, "select coalesce(max(num), 0) c from archer_unique_gifts where gift_id = ?", g.Id)
 		title := baseTitle(g.Title)
 		u := &uniqueDO{
 			Id: rand.Int63n(1<<62) + 1, GiftId: g.Id, Num: cnt.C + 1, Title: title, OwnerId: uid, SavedId: savedId,

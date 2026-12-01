@@ -82,7 +82,7 @@ func (d *supportDesk) loop() {
 		time.Sleep(time.Minute)
 	}
 	// keep the support flag and the name (the account is created through the regular user path)
-	_, _ = d.s.db().Exec(ctx, "update users set support = 1, first_name = ? where id = ? and id <> 777000", supportName, d.id)
+	_, _ = d.s.db().Exec(ctx, "update users set support = 1 where id = ? and id <> 777000", d.id)
 	d.s.flushUser(ctx, d.id)
 	d.lastId = d.s.botCursor(ctx, d.id)
 	for {
@@ -152,7 +152,12 @@ func (d *supportDesk) handle(ctx context.Context, sender int64, text, data strin
 		// an answer: a reply to a relayed question
 		replyTo := replyToMsgId(data)
 		if replyTo == 0 {
-			d.send(ctx, sender, "Чтобы ответить, ответьте (свайп влево) на сообщение с вопросом пользователя.")
+			// a plain message goes to the user who asked last
+			if last := d.lastAsker(ctx); last != 0 {
+				d.send(ctx, last, text)
+				return
+			}
+			d.send(ctx, sender, "Пока нет вопросов от пользователей: когда кто-то напишет, ваш ответ уйдёт ему.")
 			return
 		}
 		var q struct {
@@ -166,7 +171,7 @@ func (d *supportDesk) handle(ctx context.Context, sender int64, text, data strin
 		}
 		to, _ := strconv.ParseInt(m[1], 10, 64)
 		d.send(ctx, to, text)
-		d.send(ctx, sender, fmt.Sprintf("✅ Ответ отправлен (ID %d).", to))
+		d.setLastAsker(ctx, to)
 		return
 	}
 	// a question from a user
@@ -174,6 +179,7 @@ func (d *supportDesk) handle(ctx context.Context, sender int64, text, data strin
 		Name string `db:"first_name"`
 	}
 	_ = d.s.db().QueryRowPartial(ctx, &u, "select first_name from users where id = ? limit 1", sender)
+	d.setLastAsker(ctx, sender)
 	for _, o := range owners {
 		d.send(ctx, o, fmt.Sprintf("Вопрос от %s (ID %d):\n%s", u.Name, sender, text))
 	}
@@ -196,4 +202,20 @@ func replyToMsgId(data string) int32 {
 		return m.ReplyTo.ReplyToMsgIdFlag.Value
 	}
 	return m.ReplyTo.ReplyToMsgId
+}
+
+// lastAsker / setLastAsker - the user the next plain answer of an admin goes to (archer_kv support_last)
+func (d *supportDesk) lastAsker(ctx context.Context) int64 {
+	var r struct {
+		V string `db:"v"`
+	}
+	if err := d.s.db().QueryRowPartial(ctx, &r, "select v from archer_kv where k = 'support_last' limit 1"); err != nil {
+		return 0
+	}
+	id, _ := strconv.ParseInt(strings.TrimSpace(r.V), 10, 64)
+	return id
+}
+
+func (d *supportDesk) setLastAsker(ctx context.Context, id int64) {
+	_, _ = d.s.db().Exec(ctx, "replace into archer_kv(k, v) values ('support_last', ?)", strconv.FormatInt(id, 10))
 }

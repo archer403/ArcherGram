@@ -16,7 +16,8 @@ import (
 
 var (
 	once  sync.Once
-	icons atomic.Value // map[int64]int64
+	icons  atomic.Value // map[int64]int64
+	frozen atomic.Value // map[int64]bool - the frozen accounts (others see "Аккаунт заморожен")
 )
 
 // Start - loads the badges now and refreshes them every 30 seconds
@@ -26,8 +27,10 @@ func Start(db *sqlx.DB) {
 	}
 	once.Do(func() {
 		icons.Store(map[int64]int64{})
+		frozen.Store(map[int64]bool{})
 		load(db)
 		mtproto.ArcherBadgeIcon = Icon
+		mtproto.ArcherFrozen = Frozen
 		go func() {
 			for {
 				time.Sleep(30 * time.Second)
@@ -52,6 +55,22 @@ func load(db *sqlx.DB) {
 		m[r.UserId] = r.Icon
 	}
 	icons.Store(m)
+	var fr []struct {
+		UserId int64 `db:"user_id"`
+	}
+	if err := db.QueryRowsPartial(ctx, &fr, "select user_id from archer_frozen where until_date > unix_timestamp()"); err == nil {
+		f := make(map[int64]bool, len(fr))
+		for _, r := range fr {
+			f[r.UserId] = true
+		}
+		frozen.Store(f)
+	}
+}
+
+// Frozen - the account is frozen now
+func Frozen(userId int64) bool {
+	m, _ := frozen.Load().(map[int64]bool)
+	return m[userId]
 }
 
 // Icon - the badge icon of a user (0 = none)

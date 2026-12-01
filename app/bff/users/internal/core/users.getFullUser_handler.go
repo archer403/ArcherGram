@@ -19,6 +19,7 @@
 package core
 
 import (
+	"context"
 	"github.com/teamgram/marmota/pkg/utils"
 	"github.com/teamgram/proto/mtproto"
 	"github.com/teamgram/teamgram-server/app/bff/configuration/apphook"
@@ -73,6 +74,12 @@ func (c *UsersCore) UsersGetFullUser(in *mtproto.TLUsersGetFullUser) (*mtproto.U
 		return nil, err
 	}
 
+	biz := &apphook.BizFull{}
+	if apphook.BusinessFull != nil {
+		if b := apphook.BusinessFull(c.ctx, c.MD.UserId, peerId); b != nil {
+			biz = b
+		}
+	}
 	userFull := mtproto.MakeTLUserFull(&mtproto.UserFull{
 		Blocked:                  false,
 		PhoneCallsAvailable:      c.MD.UserId != peerId,
@@ -97,7 +104,7 @@ func (c *UsersCore) UsersGetFullUser(in *mtproto.TLUsersGetFullUser) (*mtproto.U
 		CommonChatsCount:         0,
 		FolderId:                 nil,
 		TtlPeriod:                nil,
-		ThemeEmoticon:            nil,
+		ThemeEmoticon:            archerChatTheme(c.ctx, c.MD.UserId, peerId),
 		Theme:                    nil,
 		PrivateForwardName:       nil,
 		BotGroupAdminRights:      nil,
@@ -106,11 +113,11 @@ func (c *UsersCore) UsersGetFullUser(in *mtproto.TLUsersGetFullUser) (*mtproto.U
 		Wallpaper:                nil,
 		Stories_FLAGPEERSTORIES:  nil,
 		Stories_FLAGUSERSTORIES:  nil,
-		BusinessWorkHours:        nil,
-		BusinessLocation:         nil,
-		BusinessGreetingMessage:  nil,
-		BusinessAwayMessage:      nil,
-		BusinessIntro:            nil,
+		BusinessWorkHours:        biz.WorkHours,
+		BusinessLocation:         biz.Location,
+		BusinessGreetingMessage:  biz.Greeting,
+		BusinessAwayMessage:      biz.Away,
+		BusinessIntro:            biz.Intro,
 		Birthday:                 nil,
 		PersonalChannelId:        nil,
 		PersonalChannelMessage:   nil,
@@ -370,4 +377,14 @@ func (c *UsersCore) UsersGetFullUser(in *mtproto.TLUsersGetFullUser) (*mtproto.U
 		Chats:    chats,
 		Users:    []*mtproto.User{unsafeUser},
 	}).To_Users_UserFull(), nil
+}
+
+// archerChatTheme - the emoji theme of the chat with peerId (ArcherGram, messages.setChatTheme)
+func archerChatTheme(ctx context.Context, userId, peerId int64) *wrapperspb.StringValue {
+	if apphook.ChatThemeFor != nil && userId != peerId {
+		if e := apphook.ChatThemeFor(ctx, userId, peerId); e != "" {
+			return wrapperspb.String(e)
+		}
+	}
+	return nil
 }

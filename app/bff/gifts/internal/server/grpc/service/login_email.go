@@ -45,6 +45,13 @@ func (s *Service) AccountUpdatePasswordSettings(ctx context.Context, in *mtproto
 	if err != nil {
 		return nil, err
 	}
+	// ArcherGram: like Telegram, a new session cannot change the cloud password or its email for 7 days
+	// (setting the first password is always allowed - only an existing one is protected)
+	if md := metadata.RpcMetadataFromIncoming(ctx); md != nil && archerpw.Has(ctx, uid) {
+		if err := archerpw.FreshPasswordError(ctx, uid, md.PermAuthKeyId); err != nil {
+			return nil, err
+		}
+	}
 	email, err := archerpw.Update(ctx, uid, in.GetPassword(), in.GetNewSettings())
 	if err != nil {
 		return nil, err

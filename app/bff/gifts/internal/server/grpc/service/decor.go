@@ -17,6 +17,7 @@ package service
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	_ "embed"
@@ -47,6 +48,7 @@ var decorAppHTML []byte
 const (
 	decorCookie      = "ag_decor"
 	decorStaticMax   = 2 << 20 // 2 MB
+	decorTgsMax      = 256 << 10 // an animated TGS frame
 	decorAvatarShare = 0.80    // the avatar's diameter as a share of the frame
 )
 
@@ -329,6 +331,9 @@ func decorFileURL(id int64, mime string) string {
 	case "image/gif":
 		ext = "gif"
 	}
+	if mime == "application/x-tgsticker" {
+		ext = "tgs"
+	}
 	return fmt.Sprintf("%s/decor/f/%d.%s", adminBaseURL, id, ext)
 }
 
@@ -347,6 +352,34 @@ func decorCheckImage(data []byte, animatedAllowed bool, share float64) (mime str
 	}
 	var img image.Image
 	frames = 1
+	// an animated Telegram sticker (TGS = gzipped Lottie): 512x512, at most 5 s, at most 256 KB
+	if len(data) > 2 && data[0] == 0x1f && data[1] == 0x8b {
+		if len(data) > decorTgsMax {
+			return "", 0, 0, 0, fmt.Errorf("TGS-рамка больше 256 КБ")
+		}
+		zr, zerr := gzip.NewReader(bytes.NewReader(data))
+		if zerr != nil {
+			return "", 0, 0, 0, fmt.Errorf("файл TGS повреждён")
+		}
+		raw, _ := io.ReadAll(io.LimitReader(zr, 4<<20))
+		var lt struct {
+			W  int     `json:"w"`
+			H  int     `json:"h"`
+			Fr float64 `json:"fr"`
+			Ip float64 `json:"ip"`
+			Op float64 `json:"op"`
+		}
+		if json.Unmarshal(raw, &lt) != nil || lt.Fr <= 0 {
+			return "", 0, 0, 0, fmt.Errorf("файл TGS повреждён")
+		}
+		if lt.W != 512 || lt.H != 512 {
+			return "", 0, 0, 0, fmt.Errorf("TGS-рамка должна быть 512×512")
+		}
+		if (lt.Op-lt.Ip)/lt.Fr > 5.01 {
+			return "", 0, 0, 0, fmt.Errorf("анимация TGS — не длиннее 5 секунд")
+		}
+		return "application/x-tgsticker", 512, 512, int(lt.Op - lt.Ip), nil
+	}
 	switch {
 	case len(data) > 8 && bytes.Equal(data[:8], []byte("\x89PNG\r\n\x1a\n")):
 		mime = "image/png"
@@ -524,6 +557,22 @@ func (s *Service) decorUsers(w http.ResponseWriter, r *http.Request) {
 			}
 			out[strconv.FormatInt(row.U, 10)] = map[string]interface{}{"id": strconv.FormatInt(d.Id, 10), "url": decorFileURL(d.StaticFile, s.fileMime(ctx, d.StaticFile)), "share": d.Share}
 		}
+		// ArcherGram: the profile cover (a picture behind the profile header), archer_profile_cover -> archer_decor_file
+		_, _ = s.db().Exec(ctx, "create table if not exists archer_profile_cover(user_id bigint not null primary key, file_id bigint not null, updated int not null default 0)")
+		var covers []struct {
+			U int64 `db:"user_id"`
+			F int64 `db:"file_id"`
+		}
+		_ = s.db().QueryRowsPartial(ctx, &covers, "select user_id, file_id from archer_profile_cover where user_id in ("+strings.Join(ids, ",")+")")
+		for _, c := range covers {
+			k := strconv.FormatInt(c.U, 10)
+			m, _ := out[k].(map[string]interface{})
+			if m == nil {
+				m = map[string]interface{}{}
+				out[k] = m
+			}
+			m["cover"] = decorFileURL(c.F, s.fileMime(ctx, c.F))
+		}
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=60")
@@ -533,6 +582,10 @@ func (s *Service) decorUsers(w http.ResponseWriter, r *http.Request) {
 // ---------------------------------------------------------------- the catalogue app
 
 func (s *Service) decorUser(r *http.Request) (int64, bool) {
+	// the native frames screen of the app sends the token of help.getAppConfig "archergram_decor_url"
+	if t := r.URL.Query().Get("t"); t != "" {
+		return adminVerify(t)
+	}
 	c, err := r.Cookie(decorCookie)
 	if err != nil {
 		return 0, false
@@ -684,7 +737,7 @@ func (s *Service) decorState(ctx context.Context, uid int64) map[string]interfac
 		"items": cards, "selected": strconv.FormatInt(sel.D, 10), "premium": premium, "balance": s.balance(ctx, uid), "gram": s.gramBalance(ctx, uid),
 		"submissions": subOut, "upload_rub": s.decorUploadRub(ctx), "refund": s.decorRefundPolicy(ctx), "categories": decorCats,
 		"me": map[string]interface{}{"id": strconv.FormatInt(uid, 10), "name": u.First},
-		"limits": map[string]interface{}{"formats": []string{"PNG", "WebP (статичный)"}, "max_bytes": decorStaticMax, "min": 256, "max": 1024, "recommended": 512, "avatar_share": decorAvatarShare},
+		"limits": map[string]interface{}{"formats": []string{"TGS (анимация)", "PNG", "WebP (статичный)"}, "tgs_max_bytes": decorTgsMax, "max_bytes": decorStaticMax, "min": 256, "max": 1024, "recommended": 512, "avatar_share": decorAvatarShare},
 	}
 }
 
@@ -745,7 +798,7 @@ func (s *Service) decorUpload(ctx context.Context, uid int64, r *http.Request) (
 	if len(data) > decorStaticMax {
 		return nil, fmt.Errorf("Файл больше 2 МБ")
 	}
-	mime, w, h, frames, err := decorCheckImage(data, false, decorAvatarShare)
+	mime, w, h, frames, err := decorCheckImage(data, true, decorAvatarShare) // animated WebP / GIF frames are welcome too
 	if err != nil {
 		return nil, err
 	}
@@ -770,6 +823,18 @@ func (s *Service) decorUpload(ctx context.Context, uid int64, r *http.Request) (
 		return nil, fmt.Errorf("Не удалось сохранить заявку")
 	}
 	id, _ := res.LastInsertId()
+	if s.isOwner(ctx, uid) {
+		// the owner's own frame: no fee, no moderation - it is his at once (private, only he can wear it)
+		now := time.Now().Unix()
+		dres, derr := s.db().Exec(ctx, "insert into archer_decor(slug, name, description, category, access, price_stars, static_file, owner_id, author, license, published, created) values (?, ?, '', 'exclusive', 'private', 0, ?, ?, ?, 'загружено владельцем', 0, ?)",
+			fmt.Sprintf("user-%d", id), name, fileId, uid, s.bapiUserRow(ctx, uid).First, now)
+		if derr == nil {
+			did, _ := dres.LastInsertId()
+			_, _ = s.db().Exec(ctx, "insert ignore into archer_decor_owned(user_id, decor_id, source, created) values (?, ?, 'upload', ?)", uid, did, now)
+			_, _ = s.db().Exec(ctx, "update archer_decor_submissions set status = 'approved', decor_id = ?, paid_at = ?, decided_at = ?, decided_by = ? where id = ?", did, now, now, uid, id)
+			return map[string]interface{}{"id": strconv.FormatInt(id, 10), "name": name, "image": decorFileURL(fileId, mime), "status": "approved", "decor_id": strconv.FormatInt(did, 10)}, nil
+		}
+	}
 	return map[string]interface{}{"id": strconv.FormatInt(id, 10), "name": name, "image": decorFileURL(fileId, mime), "status": "awaiting_payment"}, nil
 }
 

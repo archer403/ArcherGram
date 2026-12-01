@@ -4,6 +4,7 @@ package service
 // a random model, symbol (pattern) and backdrop weighted by their real rarity, and a serial number (#N).
 
 import (
+	"google.golang.org/protobuf/types/known/wrapperspb"
 	"context"
 	"encoding/json"
 	"errors"
@@ -127,6 +128,11 @@ func (s *Service) makeUniqueGift(ctx context.Context, u *uniqueDO) *mtproto.Star
 		Num:                     u.Num,
 		OwnerId_FLAGPEER:        mtproto.MakePeerUser(u.OwnerId),
 		Attributes:              attrs,
+		ValueAmount:             wrapperspb.Int64(starsToMinor(s.valueStars(ctx, u), regionCurrency(ctx))),
+		ValueCurrency:           wrapperspb.String(regionCurrency(ctx)),
+		ValueUsdAmount:          wrapperspb.Int64(starsToMinor(s.valueStars(ctx, u), "USD")),
+		CraftChancePermille:     wrapperspb.Int32(craftChance(u)),
+		Crafted:                 s.isCrafted(ctx, u.Id),
 		AvailabilityIssued:      issued.C,
 		AvailabilityTotal_INT32: issued.C,
 		ResellAmount:            resellAmounts(s.resellOf(ctx, u.Id)),
@@ -212,7 +218,7 @@ func (s *Service) doUpgrade(ctx context.Context, userId, authKeyId, savedRowId i
 	var cnt struct {
 		C int32 `db:"c"`
 	}
-	_ = s.db().QueryRowPartial(ctx, &cnt, "select count(*) c from archer_unique_gifts where gift_id = ?", g.Id)
+	_ = s.db().QueryRowPartial(ctx, &cnt, "select coalesce(max(num), 0) c from archer_unique_gifts where gift_id = ?", g.Id) // max, not count: crafted / burned gifts leave holes
 	title := baseTitle(g.Title)
 	u := &uniqueDO{
 		Id: rand.Int63n(1<<62) + 1, GiftId: g.Id, Num: cnt.C + 1, Title: title, OwnerId: userId, SavedId: sv.Id,

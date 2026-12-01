@@ -48,3 +48,30 @@ var ChannelSearch func(ctx context.Context, in *mtproto.TLMessagesSearch) (*mtpr
 var ChannelMessagesById func(ctx context.Context, userId, channelId int64, ids []int32) ([]*mtproto.MessageBox, error)
 var ChannelPostForwarded func(ctx context.Context, userId, channelId int64, msgs []*mtproto.Message, randomIds []int64) (*mtproto.Updates, error)
 var ChannelEditAbout func(ctx context.Context, userId, channelId int64, about string) (bool, error)
+
+// ArcherGram Business (set by the gifts service)
+type BizFull struct {
+	WorkHours *mtproto.BusinessWorkHours
+	Location  *mtproto.BusinessLocation
+	Intro     *mtproto.BusinessIntro
+	Greeting  *mtproto.BusinessGreetingMessage
+	Away      *mtproto.BusinessAwayMessage
+}
+
+var BusinessFull func(ctx context.Context, viewer, userId int64) *BizFull
+var BusinessOnMessage func(ctx context.Context, from, to int64)
+var QuickReplySend func(ctx context.Context, userId int64, in *mtproto.TLMessagesSendMessage) (*mtproto.Updates, error)
+
+// ChatThemeFor - the emoji theme of a private chat (set by the gifts service)
+var ChatThemeFor func(ctx context.Context, userId, peerId int64) string
+
+// ArcherGram account lifecycle (served by bff gifts):
+// DeleteAccount - deletes the account like Telegram ("Deleted Account", the number is free again)
+var DeleteAccount func(ctx context.Context, userId int64, reason string) error
+
+// AccountResetWait - account.deleteAccount without the cloud password: 0 when the week of waiting is over,
+// otherwise the seconds left (the wait starts on the first call)
+var AccountResetWait func(ctx context.Context, userId int64) int64
+
+// AccountResetCancel - the owner logged in with the password: the pending reset is cancelled
+var AccountResetCancel func(ctx context.Context, userId int64)
