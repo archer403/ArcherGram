@@ -1,0 +1,58 @@
+From e502384a75a2792ade1659d29473a6f3b0292f63 Mon Sep 17 00:00:00 2001
+From: ArcherGram <archergram@localhost>
+Date: Wed, 16 Dec 2026 00:13:46 +0800
+Subject: [PATCH 1/6] =?UTF-8?q?=D0=A1=D0=B1=D0=BE=D1=80=D0=BA=D0=B0=20?=
+ =?UTF-8?q?=D0=BD=D0=B0=20Windows:=20junction=20=D0=B2=D0=BC=D0=B5=D1=81?=
+ =?UTF-8?q?=D1=82=D0=BE=20symlink,=20ABI=20arm64-v8a=20=D0=B8=20x86=5F64?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ TMessagesProj/jni/voip/CMakeLists.txt    | 15 ++++++++++++++-
+ TMessagesProj_AppStandalone/build.gradle |  2 +-
+ 2 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/TMessagesProj/jni/voip/CMakeLists.txt b/TMessagesProj/jni/voip/CMakeLists.txt
+index 7f925c8..608f70f 100644
+--- a/TMessagesProj/jni/voip/CMakeLists.txt
++++ b/TMessagesProj/jni/voip/CMakeLists.txt
+@@ -24,7 +24,20 @@ foreach(shim
+     list(GET shim_parts 0 shim_link)
+     list(GET shim_parts 1 shim_target)
+     if (NOT EXISTS ${WEBRTC_SHIMS}/${shim_link})
+-        file(CREATE_LINK ${CMAKE_HOME_DIRECTORY}/${shim_target} ${WEBRTC_SHIMS}/${shim_link} SYMBOLIC)
++        if (CMAKE_HOST_WIN32)
++            # ArcherGram: Windows без режима разработчика не даёт делать symlink — делаем junction (права не нужны)
++            get_filename_component(shim_parent ${WEBRTC_SHIMS}/${shim_link} DIRECTORY)
++            file(MAKE_DIRECTORY ${shim_parent})
++            file(TO_NATIVE_PATH ${WEBRTC_SHIMS}/${shim_link} shim_link_native)
++            file(TO_NATIVE_PATH ${CMAKE_HOME_DIRECTORY}/${shim_target} shim_target_native)
++            execute_process(COMMAND cmd /c mklink /J "${shim_link_native}" "${shim_target_native}"
++                    RESULT_VARIABLE shim_rc OUTPUT_QUIET)
++            if (NOT shim_rc EQUAL 0)
++                message(FATAL_ERROR "mklink /J failed: ${shim_link_native}")
++            endif()
++        else()
++            file(CREATE_LINK ${CMAKE_HOME_DIRECTORY}/${shim_target} ${WEBRTC_SHIMS}/${shim_link} SYMBOLIC)
++        endif()
+     endif()
+ endforeach()
+ 
+diff --git a/TMessagesProj_AppStandalone/build.gradle b/TMessagesProj_AppStandalone/build.gradle
+index 1d54701..bfb377a 100644
+--- a/TMessagesProj_AppStandalone/build.gradle
++++ b/TMessagesProj_AppStandalone/build.gradle
+@@ -105,7 +105,7 @@ android {
+     productFlavors {
+         afat {
+             ndk {
+-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
++                abiFilters "arm64-v8a", "x86_64"
+             }
+             sourceSets.standalone {
+                 manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
+-- 
+2.56.1.windows.2
+

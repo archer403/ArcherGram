@@ -1,0 +1,310 @@
+From cb88c8b8d0fb00415f670417e10684f7926f84fa Mon Sep 17 00:00:00 2001
+From: ArcherGram <archergram@localhost>
+Date: Wed, 16 Dec 2026 01:32:11 +0800
+Subject: [PATCH 4/6] iOS-style tabs (Contacts, Calls, Chats, Settings),
+ settings chevrons, compose button in header
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../org/telegram/messenger/BuildVars.java     |  2 +
+ .../java/org/telegram/ui/DialogsActivity.java | 22 ++++++-
+ .../org/telegram/ui/MainTabsActivity.java     | 61 ++++++++++++++++---
+ .../org/telegram/ui/SettingsActivity.java     | 24 ++++++--
+ .../src/main/res/drawable/archer_chevron.xml  | 13 ++++
+ 5 files changed, 110 insertions(+), 12 deletions(-)
+ create mode 100644 TMessagesProj/src/main/res/drawable/archer_chevron.xml
+
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java b/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+index 92eb0c4..918915b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+@@ -32,6 +32,8 @@ public class BuildVars {
+     public static String APP_HASH = BuildConfig.ARCHER_API_ID != 0 ? BuildConfig.ARCHER_API_HASH : "014b35b6184100b085b0d0572f9b5103";
+     // ArcherGram: без Firebase — push через постоянное фоновое соединение
+     public static final boolean ARCHERGRAM_NO_FIREBASE = true;
++    /** ArcherGram: tab bar in the iOS order Contacts, Calls, Chats, Settings (no Profile/News tab). */
++    public static final boolean ARCHERGRAM_IOS_TABS = true;
+ 
+     // SafetyNet key for Google Identity SDK, set it to empty to disable
+     public static String SAFETYNET_KEY = "AIzaSyDqt8P-7F7CPCseMkOiVRgb1LY8RN1bvH8";
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index c986ae7..029cf2c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -3376,6 +3376,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+                 return true;
+             });
+         }
++        if (isArcherIosMain()) {
++            // ArcherGram: as on iOS, "new message" is a button in the header instead of a floating button
++            ActionBarMenuItem composeItem = menu.addItem(62, R.drawable.msg_edit);
++            composeItem.setContentDescription(getString(R.string.NewMessageTitle));
++            composeItem.setOnClickListener(v -> {
++                if (MessagesController.getInstance(currentAccount).isFrozen()) {
++                    AccountFrozenAlert.show(currentAccount);
++                    return;
++                }
++                openWriteContacts();
++            });
++        }
+ 
+         searchItem.setSearchFieldHint(getString(R.string.Search));
+         searchItem.setContentDescription(getString(R.string.Search));
+@@ -4691,6 +4703,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+                 openWriteContacts();
+             }
+         });
++        if (isArcherIosMain()) {
++            updateFloatingButtonVisibility(false);
++        }
+ 
+         if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+             if (MessagesController.getInstance(currentAccount).getMainSettings().getBoolean("storyhint", true)) {
+@@ -8860,8 +8875,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+         return false;
+     }
+ 
++    /** ArcherGram: the main chat list inside the iOS-style tabs. */
++    private boolean isArcherIosMain() {
++        return BuildVars.ARCHERGRAM_IOS_TABS && hasMainTabs && initialDialogsType == DIALOGS_TYPE_DEFAULT && folderId == 0 && !onlySelect;
++    }
++
+     private void updateFloatingButtonVisibility(boolean animated) {
+-        final boolean isVisible = !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
++        final boolean isVisible = !isArcherIosMain() && !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
+ 
+         if (floatingButton3 != null) {
+             floatingButton3.setButtonVisible(isVisible, animated);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+index ff1bbd6..e1a535e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+@@ -100,10 +100,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+      * The first two pages follow the news_feed app config: News, Chats when it lets this user have News; Chats, Contacts
+      * when it doesn't. The app starts at Chats either way ({@link #getStartPosition}).
+      */
++    /** ArcherGram: iOS order, Contacts 0, Calls 1, Chats 2, Settings 3. */
++    private static final boolean IOS = org.telegram.messenger.BuildVars.ARCHERGRAM_IOS_TABS;
+     private int positionChats() {
++        if (IOS) return 2;
+         return newsTabShown ? 1 : 0;
+     }
+     private int positionNewsOrContacts() {
++        if (IOS) return 0;
+         return newsTabShown ? 0 : 1;
+     }
+     /** Settings, or Calls when the user asked for that tab; with News there is no Calls tab. */
+@@ -118,9 +122,20 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+     private static final int INDEX_PROFILE = 5;
+ 
+     /** The tabs left to right: News before Chats, Contacts after it (only one of the two is shown). */
+-    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};
++    private static final int[] TABS_ORDER = IOS
++        ? new int[] {INDEX_CONTACTS, INDEX_CALLS, INDEX_CHATS, INDEX_SETTINGS, INDEX_NEWS, INDEX_PROFILE}
++        : new int[] {INDEX_NEWS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};
+ 
+     private int indexToPosition(int index) {
++        if (IOS) {
++            switch (index) {
++                case INDEX_CONTACTS: return 0;
++                case INDEX_CALLS: return 1;
++                case INDEX_CHATS: return 2;
++                case INDEX_SETTINGS: return 3;
++                default: return -1;
++            }
++        }
+         switch (index) {
+             case INDEX_CHATS: return positionChats();
+             case INDEX_NEWS:
+@@ -167,8 +182,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+         iBlur3SourceColor = new GlassSourceColor();
+ 
+         // the pages are made by these two, and checkOptionalTabs() keeps them, the tabs and the pages together
+-        newsTabShown = getMessagesController().newsFeedAllowed();
+-        callsTabShown = getMessagesController().callsTabShown();
++        newsTabShown = !IOS && getMessagesController().newsFeedAllowed();
++        callsTabShown = IOS || getMessagesController().callsTabShown();
+ 
+         Bulletin.Delegate delegate = new Bulletin.Delegate() {
+             @Override
+@@ -385,6 +400,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+         tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
+         tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
+         tabs[INDEX_PROFILE].setOnLongClickListener(this::openAccountSelector);
++        if (IOS) {
++            // as on iOS: a long press on Settings switches accounts
++            tabs[INDEX_SETTINGS].setOnLongClickListener(this::openAccountSelector);
++        }
+ 
+         tabsView.addTabToIgnoreClick(tabs[INDEX_CHATS]);
+         tabsView.addTabToIgnoreClick(tabs[INDEX_NEWS]);
+@@ -810,7 +829,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+         if (viewPager != null) {
+             final int currentPosition = viewPager.getCurrentPosition();
+             checkReplacedFragments(true);
+-            if (currentPosition != POSITION_PROFILE) {
++            if (!IOS && currentPosition != POSITION_PROFILE) {
+                 dropFragmentAtPosition(POSITION_PROFILE);
+             }
+             if (pendingFolderId != null && currentPosition == positionChats() && dialogsActivity != null) {
+@@ -884,6 +903,25 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+ 
+     @Override
+     protected BaseFragment createBaseFragmentAt(int position) {
++        if (IOS) {
++            final Bundle args = new Bundle();
++            args.putBoolean("hasMainTabs", true);
++            if (position == 0) {
++                args.putBoolean("needPhonebook", true);
++                args.putBoolean("needFinishFragment", false);
++                return new ContactsActivity(args);
++            } else if (position == 1) {
++                args.putBoolean("needFinishFragment", false);
++                return new CallLogActivity(args);
++            } else if (position == 2) {
++                dialogsActivity = new DialogsActivity(args);
++                dialogsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
++                return dialogsActivity;
++            } else if (position == 3) {
++                return new SettingsActivity(args);
++            }
++            return null;
++        }
+         if (position == positionNewsOrContacts()) {
+             if (newsTabShown) {
+                 return new NewsActivity();
+@@ -1097,6 +1135,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+ 
+     /** News or Contacts, Calls or Settings: the tabs and their pages follow the news_feed app config and the user's Calls tab setting. */
+     private void checkOptionalTabs() {
++        if (IOS) {
++            return; // ArcherGram: the four tabs are fixed
++        }
+         final boolean news = getMessagesController().newsFeedAllowed();
+         final boolean calls = getMessagesController().callsTabShown();
+         final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;
+@@ -1170,7 +1211,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+     }
+ 
+     private void checkUi_optionalTabsVisible(boolean animated) {
+-        if (tabsView != null) {
++        if (tabsView != null && IOS) {
++            tabsView.setViewVisible(tabs[INDEX_NEWS], false, animated);
++            tabsView.setViewVisible(tabs[INDEX_PROFILE], false, animated);
++            tabsView.setViewVisible(tabs[INDEX_CONTACTS], true, animated);
++            tabsView.setViewVisible(tabs[INDEX_CALLS], true, animated);
++            tabsView.setViewVisible(tabs[INDEX_SETTINGS], true, animated);
++        } else if (tabsView != null) {
+             tabsView.setViewVisible(tabs[INDEX_NEWS], newsTabShown, animated);
+             tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown, animated);
+             tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callsTabShown, animated);
+@@ -1235,7 +1282,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+         }
+ 
+         final float animatedPosition = viewPager.getPositionAnimated();
+-        final float isProfile = 1f - MathUtils.clamp(Math.abs(POSITION_PROFILE - animatedPosition), 0, 1);
++        final float isProfile = IOS ? 0f : 1f - MathUtils.clamp(Math.abs(POSITION_PROFILE - animatedPosition), 0, 1);
+         final float hide = 1f - AndroidUtilities.getNavigationBarThirdButtonsFactor(0, 1f, navigationBarHeight);
+         float alpha = (1f - isProfile * hide) * animatorTabsVisible.getFloatValue();
+         if (tabletLayout) {
+@@ -1332,7 +1379,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+             AndroidUtilities.runOnUIThread(() -> {
+                 if (getContext() == null || tabs == null) return;
+ 
+-                final View v = tabs[INDEX_PROFILE];
++                final View v = tabs[IOS ? INDEX_SETTINGS : INDEX_PROFILE];
+                 final float translate = (contentView.getWidth() - ((tabsView.getX() + v.getX()) + v.getWidth()) + v.getWidth() / 2f) / AndroidUtilities.density;
+ 
+                 accountSwitchHint = new HintView2(getContext(), HintView2.DIRECTION_BOTTOM);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index 384fdb6..5f02c25 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -802,7 +802,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+         items.add(SettingCell.Factory.of(7, IconBackgroundColors.BLUE_ALT.top, IconBackgroundColors.BLUE_ALT.bottom, R.drawable.settings_folders, getString(R.string.SettingsFolders), getString(R.string.SettingsFoldersInfo)));
+         items.add(SettingCell.Factory.of(8, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_devices, getString(R.string.SettingsDevices), getString(R.string.SettingsDevicesInfo)));
+         items.add(SettingCell.Factory.of(9, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
+-        items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
++        items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), null, LocaleController.getCurrentLanguageName()));
+ 
+         items.add(UItem.asShadow(null));
+         if (!walletAbove && getMessagesController().config.walletAvailable.get()) {
+@@ -1265,6 +1265,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+         private final TextView titleView;
+         private final TextView subtitleView;
+         private final TextView valueView;
++        /** ArcherGram: iOS disclosure indicator. */
++        private final ImageView chevronView;
+         private final boolean mini;
+         private boolean hasBackground = true;
+ 
+@@ -1306,7 +1308,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             } else {
+                 addView(iconLayout, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.LEFT, mini ? 9 : 18, 0, 0, 0));
+                 addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL,  mini ? 12 : 18, 0, 20, 0));
+-                addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 20, 0));
++                addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, mini ? 20 : 10, 0));
++            }
++            chevronView = new ImageView(context);
++            chevronView.setImageResource(R.drawable.archer_chevron);
++            chevronView.setScaleType(ImageView.ScaleType.CENTER);
++            chevronView.setVisibility(mini ? View.GONE : View.VISIBLE);
++            if (!LocaleController.isRTL) {
++                addView(chevronView, LayoutHelper.createLinear(8, 14, Gravity.CENTER_VERTICAL, 0, 0, 18, 0));
++            } else {
++                chevronView.setScaleX(-1);
++                addView(chevronView, 0, LayoutHelper.createLinear(8, 14, Gravity.CENTER_VERTICAL, 18, 0, 0, 0));
+             }
+             updateColors();
+         }
+@@ -1315,7 +1327,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+         public void updateColors() {
+             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+-            valueView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
++            valueView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
++            final boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
++            chevronView.setColorFilter(new android.graphics.PorterDuffColorFilter(dark ? 0xFF5A5A5E : 0xFFC4C4C7, android.graphics.PorterDuff.Mode.SRC_IN));
+             iconBackground.setDrawBorder(hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
+         }
+         @Override
+@@ -1341,6 +1355,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             iconBackground.setColor(iconColorTop, iconColorBottom);
+             iconView.setImageResource(icon);
+             titleView.setText(title);
++            // ArcherGram: iOS rows are a single line
++            subtitle = mini ? subtitle : null;
+             subtitleView.setVisibility((twoLines = !TextUtils.isEmpty(subtitle)) ? View.VISIBLE : View.GONE);
+             subtitleView.setText(subtitle);
+             setValue(value);
+@@ -1356,7 +1372,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+             super.onMeasure(
+                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
+-                MeasureSpec.makeMeasureSpec(dp(mini ? 44 : twoLines ? 60 : 50), MeasureSpec.EXACTLY)
++                MeasureSpec.makeMeasureSpec(dp(mini ? 44 : twoLines ? 60 : 48), MeasureSpec.EXACTLY)
+             );
+         }
+ 
+diff --git a/TMessagesProj/src/main/res/drawable/archer_chevron.xml b/TMessagesProj/src/main/res/drawable/archer_chevron.xml
+new file mode 100644
+index 0000000..fdea912
+--- /dev/null
++++ b/TMessagesProj/src/main/res/drawable/archer_chevron.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- ArcherGram: iOS disclosure indicator (›) -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="8dp" android:height="14dp"
++    android:viewportWidth="8" android:viewportHeight="14">
++    <path
++        android:pathData="M1.6,1.6 L6.4,7 L1.6,12.4"
++        android:strokeColor="#FFFFFFFF"
++        android:strokeWidth="2"
++        android:strokeLineCap="round"
++        android:strokeLineJoin="round"
++        android:fillColor="#00000000"/>
++</vector>
+-- 
+2.56.1.windows.2
+
